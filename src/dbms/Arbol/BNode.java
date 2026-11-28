@@ -12,13 +12,13 @@ import java.util.ArrayList;
  */
 public class BNode {
     
-    private ArrayList<Integer> keys = new ArrayList<Integer>();
-    private ArrayList<BNode> children = new ArrayList<BNode>();
+    private final ArrayList<Integer> keys = new ArrayList<Integer>();
+    private final ArrayList<BNode> children = new ArrayList<BNode>();
     private boolean is_leaf;
     private int t;
     
-    // muchos de los métodos requieren (nodo, posición). pos sirve para guardar esa posición.
-    private int pos = 0;
+    // muchos de los métodos en la referencia requieren (nodo, posición). pos sirve para guardar esa posición.
+    private int search_pos = 0;
     
     // cantidad de llaves = keys.size();
     // cantidad de hijos = children.size();
@@ -28,34 +28,68 @@ public class BNode {
         this.is_leaf = is_leaf;
     }
     
-    int getKeyInPos() {
-        return keys.get(pos);
+    // maxLlaves
+    int max_keys() {
+        return t - 1;
     }
     
-    void searchInNode(int k) { //coloca pos en k, si lo encuentra
-        pos = 0;
-        while (pos < keys.size() && k > keys.get(pos)) {
-            pos++;
+    // minLlaves
+    int min_keys() {
+        return t/2 - 1;
+    }
+    
+    int getKeyInPos() {
+        return keys.get(search_pos);
+    }
+    
+    private void searchInNode(int k) { //coloca pos en k, si lo encuentra
+        search_pos = 0;
+        while (search_pos < keys.size() && k > keys.get(search_pos)) {
+            search_pos++;
         }
     }
     
     BNode search(int k) {
         searchInNode(k);
-        if (pos < keys.size() && keys.get(pos) == k) {
+        if (search_pos < keys.size() && keys.get(search_pos) == k) {
             return this;
         }
         if (is_leaf) {
             return null;
         }
         else {
-            return children.get(pos).search(k);
+            return children.get(search_pos).search(k);
         }
     }
     
-    private void split(int i) {
-        BNode child = children.get(i);
-        BNode promoted_node = new BNode(t, false);
-        int median = (t-1)/2;
+    private void split(int child_pos) {
+        
+        BNode child = children.get(child_pos);
+        BNode successor = new BNode(t, false);
+        
+        int median = max_keys() / 2;
+        
+        // agregar llaves al sucesor
+        for (int i = 0; i < min_keys(); i++) {
+            Integer successor_key = child.keys.remove(median + i + 1);
+            successor.keys.add(successor_key);
+        }
+        
+        if (!is_leaf) {
+            
+            // agregar hijos al sucesor
+            for (int i = 0; i <= min_keys(); i++) {
+                BNode successor_child = child.children.remove(median + i + 1);
+                successor.children.add(successor_child);
+            }
+            
+        }
+        
+        // agrega el nodo nuevo
+        children.add(child_pos + 1, successor);
+        // promocion de llave
+        Integer promoted_key = child.keys.remove(median);
+        keys.add(child_pos, promoted_key);
         
     }
     

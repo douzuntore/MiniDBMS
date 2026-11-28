@@ -11,6 +11,15 @@ package dbms.Arbol;
 public class BTree {
     
     BNode root;
-    int 
+    int degree;
+    
+    BTree(int degree) {
+        this.degree = degree;
+        root = new BNode(degree, true);
+    }
+    
+    BNode search(int k) {
+        return root.search(k);
+    }
     
 }
