@@ -937,22 +937,18 @@ public class GUI extends javax.swing.JFrame {
             if (file_name.contains(".")) {
                 file_name = file_name.split("\\.")[0];
             }
-            File new_name = new File(f.getParent(), file_name + ".mtdt");
+            File new_name = new File(f.getParent(), file_name + ".dat");
             new_name.delete();
             f = new_name;
             
             File index_f = new File(f.getParent(), file_name + ".indx");
             index_f.delete();
             
-            File rec_f = new File(f.getParent(), file_name + ".dat");
-            rec_f.delete();
-            
-            Field[] llave_primaria = {new IntField("llave_primaria", false, 0)};
+            Field[] llave_primaria = {new IntField("llave_primaria", false, true, 0)};
             try {
                 //creacion de archivo
                 f.createNewFile();
                 index_f.createNewFile();
-                rec_f.createNewFile();
                 
                 // escritura de encabezado + llave primaria
                 Functions.writeHeader(f, new Header(file_name));
@@ -1000,20 +996,20 @@ public class GUI extends javax.swing.JFrame {
 
     private void EnteroAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_EnteroAceptarActionPerformed
         int valor = (int) EnteroJSpinner.getValue();
-        campoResultado = new IntField(nombrePendiente, opcionalPendiente, valor);
+        campoResultado = new IntField(nombrePendiente, opcionalPendiente, false, valor);
         DialogEntero.setVisible(false);
     }//GEN-LAST:event_EnteroAceptarActionPerformed
 
     private void TextoAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_TextoAceptarActionPerformed
         int max = (int) TextoSpinner.getValue();
-        if(max<=0) return; 
+        if (max<=0) return; 
         String defecto = TextotxtField.getText();
         if (defecto.getBytes(StandardCharsets.UTF_8).length > max) {
             JOptionPane.showMessageDialog(DialogTexto, "El valor por defecto excede la longitud máxima");
             return;
         }
         try {
-            campoResultado = new TextField(nombrePendiente, opcionalPendiente, max, defecto);
+            campoResultado = new TextField(nombrePendiente, opcionalPendiente, false, max, defecto);
         }
         //<editor-fold defaultstate="collapsed" desc="catch IO">
         catch (IllegalArgumentException ex) {
@@ -1038,7 +1034,7 @@ public class GUI extends javax.swing.JFrame {
        else {
            return;
        }
-       campoResultado = new DecimalField(nombrePendiente, opcionalPendiente, Double.parseDouble(defecto));
+       campoResultado = new DecimalField(nombrePendiente, opcionalPendiente, false, Double.parseDouble(defecto));
        DialogDecimal.setVisible(false);
     }//GEN-LAST:event_DecimalAceptarActionPerformed
 
@@ -1052,13 +1048,13 @@ public class GUI extends javax.swing.JFrame {
             JOptionPane.showMessageDialog(DialogFecha, "La fecha no es válida");
             return;
         }
-        campoResultado = new DateField(nombrePendiente, opcionalPendiente, (short) anio, (byte) mes, (byte) dia);
+        campoResultado = new DateField(nombrePendiente, opcionalPendiente, false, (short) anio, (byte) mes, (byte) dia);
         DialogFecha.setVisible(false);
     }//GEN-LAST:event_FechaAceptarActionPerformed
 
     private void BooleanoAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BooleanoAceptarActionPerformed
         boolean valor = "True".equals(BooleandoTFCmbBox.getSelectedItem());
-        campoResultado = new BoolField(nombrePendiente, opcionalPendiente, valor);
+        campoResultado = new BoolField(nombrePendiente, opcionalPendiente, false, valor);
         DialogBoolean.setVisible(false);
     }//GEN-LAST:event_BooleanoAceptarActionPerformed
 
@@ -1112,7 +1108,7 @@ public class GUI extends javax.swing.JFrame {
             this.EnteroJSpinner.setValue(int_field.getDft_data());
         }
         else if (field instanceof TextField txt_field) {
-            this.TextoSpinner.setValue(txt_field.getMax_size());
+            this.TextoSpinner.setValue(txt_field.getMax_size() - Short.MIN_VALUE);
             this.TextotxtField.setText(txt_field.getDft_data());
         }
         else if (field instanceof DecimalField dec_field) {
@@ -1121,9 +1117,9 @@ public class GUI extends javax.swing.JFrame {
             );
         }
         else if (field instanceof DateField dt_field) {
-            this.FechaDiaSpinner.setValue(dt_field.getDay());
-            this.FechaMesSpinner.setValue(dt_field.getMonth());
-            this.FechaAnioSpinner.setValue(dt_field.getYear());
+            this.FechaDiaSpinner.setValue(dt_field.getDay() - Byte.MIN_VALUE);
+            this.FechaMesSpinner.setValue(dt_field.getMonth() - Byte.MIN_VALUE);
+            this.FechaAnioSpinner.setValue(dt_field.getYear() - Short.MIN_VALUE);
         }
         else if (field instanceof BoolField bool_field) {
             this.BooleandoTFCmbBox.setSelectedIndex(bool_field.getDft_data());
@@ -1216,13 +1212,12 @@ public class GUI extends javax.swing.JFrame {
         if (file_name.contains(".")) {
             file_name = file_name.split("\\.")[0];
         }
-        file = new File(file.getParent(), file_name + ".mtdt");
+        file = new File(file.getParent(), file_name + ".dat");
         Path mtdt_file_path = file.toPath();
         Path indx_file_path = new File(file.getParent(), file_name + ".indx").toPath();
-        Path dat_file_path = new File(file.getParent(), file_name + ".dat").toPath();
         //
         
-        if (!Files.exists(mtdt_file_path) || !Files.exists(indx_file_path) || !Files.exists(dat_file_path)) {
+        if (!Files.exists(mtdt_file_path) || !Files.exists(indx_file_path)) {
             txtArchivoActual.setText("[Archivo inválido!]");
             return;
         }
@@ -1290,7 +1285,7 @@ public class GUI extends javax.swing.JFrame {
 
     private void configurarSpinners() {
         EnteroJSpinner.setModel(new SpinnerNumberModel(0, Integer.MIN_VALUE, Integer.MAX_VALUE, 1));
-        TextoSpinner.setModel(new SpinnerNumberModel(50, 1, 65535, 1));
+        TextoSpinner.setModel(new SpinnerNumberModel(0, 0, 65535, 1));
         FechaDiaSpinner.setModel(new SpinnerNumberModel(1, 1, 31, 1));
         FechaMesSpinner.setModel(new SpinnerNumberModel(1, 1, 12, 1));
         FechaAnioSpinner.setModel(new SpinnerNumberModel(2026, 1, 9999, 1));

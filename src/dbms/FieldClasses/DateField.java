@@ -23,8 +23,8 @@ public class DateField extends Field {
     private byte month;
     private short year;
 
-    public DateField(String name, boolean opt, short year, byte month, byte day) {
-        super(name, opt);
+    public DateField(String name, boolean opt, boolean indexable, short year, byte month, byte day) {
+        super(name, opt, indexable);
         
         if (day < 1 || day > 31) {
             throw new IllegalArgumentException("Dia fuera de rango");

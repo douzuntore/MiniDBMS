@@ -21,8 +21,8 @@ public class TextField extends Field {
     private final short dft_data_size;
     private final String dft_data;
 
-    public TextField(String name, boolean opt, int max_size, String data) {
-        super(name, opt);
+    public TextField(String name, boolean opt, boolean indexable, int max_size, String data) {
+        super(name, opt, indexable);
         
         if (max_size < 1 || max_size > 65535) {
             throw new IllegalArgumentException("Tamaño máximo fuera de rango");

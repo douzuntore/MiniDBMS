@@ -80,7 +80,7 @@ public class Functions {
             FileChannel fc = raf.getChannel();
             
             // ir sobre el header
-            int position = 10;
+            int position = 11;
             ByteBuffer bb = ByteBuffer.allocate(Short.BYTES);
             fc.read(bb, position);
             bb.rewind();
@@ -115,7 +115,7 @@ public class Functions {
             FileChannel fc = raf.getChannel();
             
             // ir sobre el header
-            int position = 10;
+            int position = 11;
             ByteBuffer bb = ByteBuffer.allocate(Short.BYTES);
             fc.read(bb, position);
             bb.rewind();
@@ -142,6 +142,8 @@ public class Functions {
                 bb = ByteBuffer.allocate(bytes_campo);
                 fc.read(bb, position);
                 bb.position(0);
+                // es indexable?
+                boolean indexable = bb.get() == 01;
                 // es obligatorio?
                 boolean opt = bb.get() == 01;
                 // nombre de campo
@@ -157,7 +159,7 @@ public class Functions {
                 switch (type) {
                     case 0:
                         int dft_data_0 = bb.getInt();
-                        new_field = new IntField(name, opt, dft_data_0);
+                        new_field = new IntField(name, opt, false, dft_data_0);
                         break;
                     case 1:
                         int max_size = bb.getShort() - Short.MIN_VALUE;
@@ -165,23 +167,23 @@ public class Functions {
                         byte[] dft_val_buffer = new byte[dft_val_size];
                         bb.get(dft_val_buffer);
                         String dft_data_1 = new String(dft_val_buffer, StandardCharsets.UTF_8);
-                        new_field = new TextField(name, opt, max_size, dft_data_1);
+                        new_field = new TextField(name, opt, indexable, max_size, dft_data_1);
                         break;
                     case 2:
                         byte day = bb.get();
                         byte month = bb.get();
                         short year = (short)(bb.getShort() - Short.MIN_VALUE);
-                        new_field = new DateField(name, opt, year, month, day);
+                        new_field = new DateField(name, opt, indexable, year, month, day);
                         break;
                     case 3:
 //                        int whole_p = bb.getInt();
 //                        int rational_p = bb.getInt();
                         double dft = bb.getDouble();
-                        new_field = new DecimalField(name, opt, dft);
+                        new_field = new DecimalField(name, indexable, opt, dft);
                         break;
                     case 4:
                         byte dft_data_4 = bb.get();
-                        new_field = new BoolField(name, opt, dft_data_4 == 01);
+                        new_field = new BoolField(name, opt, indexable, dft_data_4 == 01);
                         break;
                 }
                 

@@ -18,8 +18,8 @@ public class DecimalField extends Field {
     // datos escritos en encabezado !!
     private double dft_data;
 
-    public DecimalField(String name,  boolean opt, double dft_data) {
-        super(name, opt);
+    public DecimalField(String name,  boolean opt, boolean indexable, double dft_data) {
+        super(name, opt, indexable);
         this.dft_data = dft_data;
     }
     

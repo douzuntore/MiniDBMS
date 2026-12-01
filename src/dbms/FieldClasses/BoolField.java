@@ -18,8 +18,8 @@ public class BoolField extends Field {
     // datos escritos en encabezado !!
     private byte dft_data;
 
-    public BoolField(String name, boolean opt, boolean data) {
-        super(name, opt);
+    public BoolField(String name, boolean opt, boolean indexable, boolean data) {
+        super(name, opt, indexable);
         
         this.dft_data = (byte)(data ? 1 : 0);
     }

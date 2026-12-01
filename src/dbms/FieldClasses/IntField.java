@@ -18,8 +18,8 @@ public class IntField extends Field {
     // datos escritos en encabezado !!
     private int dft_data;
 
-    public IntField(String name, boolean opt, int data) {
-        super(name, opt);
+    public IntField(String name, boolean opt, boolean indexable, int data) {
+        super(name, opt, indexable);
         
         this.dft_data = data;
         

@@ -12,8 +12,9 @@
             <file>file:/C:/Users/douzu/ProjectosNetBeans/DBMS/src/dbms/FieldClasses/DecimalField.java</file>
             <file>file:/C:/Users/douzu/ProjectosNetBeans/DBMS/src/dbms/FieldClasses/BoolField.java</file>
             <file>file:/C:/Users/douzu/ProjectosNetBeans/DBMS/src/dbms/FieldClasses/DateField.java</file>
-            <file>file:/C:/Users/douzu/ProjectosNetBeans/DBMS/src/dbms/T.java</file>
             <file>file:/C:/Users/douzu/ProjectosNetBeans/DBMS/src/dbms/IndexHeader.java</file>
+            <file>file:/C:/Users/douzu/ProjectosNetBeans/DBMS/src/dbms/Arbol/BTree.java</file>
+            <file>file:/C:/Users/douzu/ProjectosNetBeans/DBMS/src/dbms/Arbol/BNode.java</file>
         </group>
     </open-files>
 </project-private>

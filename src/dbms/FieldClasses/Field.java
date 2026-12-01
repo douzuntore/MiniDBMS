@@ -14,9 +14,10 @@ import java.nio.charset.StandardCharsets;
 public abstract class Field {
     
     // datos que NO serán escritos en encabezado !!
-    private static final byte FIXED_SIZE = 2;
+    private static final byte FIXED_SIZE = 3;
     
     // datos escritos en encabezado !!
+    protected byte indexable;
     protected byte opt;
     protected int total_size = 0;
     protected byte name_size;
@@ -26,7 +27,7 @@ public abstract class Field {
     //cambie de protected a public - soza
     public abstract byte getFieldType();
 
-    public Field(String name, boolean opt) throws IllegalArgumentException {
+    public Field(String name, boolean opt, boolean indexable) throws IllegalArgumentException {
         
         this.name_size = (byte)(name.getBytes(StandardCharsets.UTF_8).length + Byte.MIN_VALUE);
         
@@ -36,6 +37,8 @@ public abstract class Field {
         
         this.opt = (byte)(opt ? 1 : 0);
         
+        this.indexable = (byte)(indexable ? 1 : 0);
+        
         this.name = name;
         
     }
@@ -43,6 +46,7 @@ public abstract class Field {
     protected ByteBuffer getGeneralData() {
         
         ByteBuffer bb = ByteBuffer.allocate(FIXED_SIZE + (name_size - Byte.MIN_VALUE));
+        bb.put(indexable);
         bb.put(opt);
         bb.put(name_size);
         bb.put(name.getBytes(StandardCharsets.UTF_8));
@@ -51,7 +55,12 @@ public abstract class Field {
         
     }
     
-    public String getName() { return name; }
-    public boolean isOpcional() { return opt == 1; }
+    public String getName() { 
+        return name; 
+    }
+    
+    public boolean isOpcional() { 
+        return opt == 1; 
+    }
     
 }
