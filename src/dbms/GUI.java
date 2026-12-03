@@ -32,6 +32,7 @@ public class GUI extends javax.swing.JFrame {
     private String nombrePendiente;
     private boolean opcionalPendiente;
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(GUI.class.getName());
+    private boolean llaveCambiada = false;
 
     /**
      * Creates new form GUI
@@ -114,6 +115,7 @@ public class GUI extends javax.swing.JFrame {
         jLabel10 = new javax.swing.JLabel();
         cbxTipoCampo = new javax.swing.JComboBox<>();
         chkCrearObligatorio = new javax.swing.JCheckBox();
+        Btn_Sin_Defecto = new javax.swing.JButton();
         jpModificarCampo = new javax.swing.JPanel();
         jLabel11 = new javax.swing.JLabel();
         txtModificarNombreCampo = new javax.swing.JTextField();
@@ -121,10 +123,14 @@ public class GUI extends javax.swing.JFrame {
         cbxModificarTipoCampo = new javax.swing.JComboBox<>();
         btnModificarCampo = new javax.swing.JButton();
         chkModificarObligatorio = new javax.swing.JCheckBox();
+        chkModificarSinDefecto = new javax.swing.JCheckBox();
+        btnCambiarLlave = new javax.swing.JButton();
+        jPanel2 = new javax.swing.JPanel();
+        btnEliminarCampo = new javax.swing.JButton();
+        jLabel24 = new javax.swing.JLabel();
         jLabel4 = new javax.swing.JLabel();
         jLabel7 = new javax.swing.JLabel();
         jLabel8 = new javax.swing.JLabel();
-        btnEliminarCampo = new javax.swing.JButton();
         jpRegistros = new javax.swing.JPanel();
         jLabel5 = new javax.swing.JLabel();
         jScrollPane1 = new javax.swing.JScrollPane();
@@ -554,7 +560,7 @@ public class GUI extends javax.swing.JFrame {
         jLabel6.setFont(new java.awt.Font("Arial Black", 1, 18)); // NOI18N
         jLabel6.setText("Nombre:");
 
-        Btn_Def_Valores.setText("Inicializar valores por defecto");
+        Btn_Def_Valores.setText("Crear con valor por defecto");
         Btn_Def_Valores.addActionListener(this::Btn_Def_ValoresActionPerformed);
 
         jLabel10.setFont(new java.awt.Font("Arial Black", 1, 18)); // NOI18N
@@ -564,6 +570,9 @@ public class GUI extends javax.swing.JFrame {
 
         chkCrearObligatorio.setText("Es obligatorio?");
         chkCrearObligatorio.addActionListener(this::chkCrearObligatorioActionPerformed);
+
+        Btn_Sin_Defecto.setText("Crear sin valor por defecto");
+        Btn_Sin_Defecto.addActionListener(this::Btn_Sin_DefectoActionPerformed);
 
         javax.swing.GroupLayout jpCrearCampoLayout = new javax.swing.GroupLayout(jpCrearCampo);
         jpCrearCampo.setLayout(jpCrearCampoLayout);
@@ -578,17 +587,19 @@ public class GUI extends javax.swing.JFrame {
                         .addGap(213, 213, 213)
                         .addComponent(chkCrearObligatorio))
                     .addGroup(jpCrearCampoLayout.createSequentialGroup()
-                        .addGap(160, 160, 160)
-                        .addComponent(Btn_Def_Valores))
-                    .addGroup(jpCrearCampoLayout.createSequentialGroup()
                         .addGap(189, 189, 189)
                         .addGroup(jpCrearCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
                             .addComponent(cbxTipoCampo, 0, 133, Short.MAX_VALUE)
                             .addComponent(jLabel10, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
                     .addGroup(jpCrearCampoLayout.createSequentialGroup()
                         .addGap(131, 131, 131)
-                        .addComponent(txtCrearNombreCampo, javax.swing.GroupLayout.PREFERRED_SIZE, 257, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addGap(121, 175, Short.MAX_VALUE))
+                        .addComponent(txtCrearNombreCampo, javax.swing.GroupLayout.PREFERRED_SIZE, 257, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(jpCrearCampoLayout.createSequentialGroup()
+                        .addGap(51, 51, 51)
+                        .addComponent(Btn_Def_Valores)
+                        .addGap(54, 54, 54)
+                        .addComponent(Btn_Sin_Defecto, javax.swing.GroupLayout.PREFERRED_SIZE, 192, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                .addGap(121, 171, Short.MAX_VALUE))
         );
         jpCrearCampoLayout.setVerticalGroup(
             jpCrearCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -603,9 +614,11 @@ public class GUI extends javax.swing.JFrame {
                 .addComponent(cbxTipoCampo, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(41, 41, 41)
                 .addComponent(chkCrearObligatorio)
-                .addGap(34, 34, 34)
-                .addComponent(Btn_Def_Valores)
-                .addContainerGap(85, Short.MAX_VALUE))
+                .addGap(44, 44, 44)
+                .addGroup(jpCrearCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(Btn_Def_Valores)
+                    .addComponent(Btn_Sin_Defecto))
+                .addContainerGap(83, Short.MAX_VALUE))
         );
 
         jtpCampos.addTab("Crear", jpCrearCampo);
@@ -620,10 +633,17 @@ public class GUI extends javax.swing.JFrame {
 
         cbxModificarTipoCampo.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Entero", "Texto", "Fecha", "Decimal", "Booleano" }));
 
-        btnModificarCampo.setText("Modificar valores por defecto");
+        btnModificarCampo.setText("Modificar");
         btnModificarCampo.addActionListener(this::btnModificarCampoActionPerformed);
 
+        chkModificarObligatorio.setForeground(new java.awt.Color(0, 0, 0));
         chkModificarObligatorio.setText("Obligatorio");
+
+        chkModificarSinDefecto.setForeground(new java.awt.Color(0, 0, 0));
+        chkModificarSinDefecto.setText("Sin valor po defecto");
+
+        btnCambiarLlave.setText("Hacer llave primaria");
+        btnCambiarLlave.addActionListener(this::btnCambiarLlaveActionPerformed);
 
         javax.swing.GroupLayout jpModificarCampoLayout = new javax.swing.GroupLayout(jpModificarCampo);
         jpModificarCampo.setLayout(jpModificarCampoLayout);
@@ -635,21 +655,26 @@ public class GUI extends javax.swing.JFrame {
                         .addGap(187, 187, 187)
                         .addComponent(cbxModificarTipoCampo, javax.swing.GroupLayout.PREFERRED_SIZE, 149, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(jpModificarCampoLayout.createSequentialGroup()
-                        .addGap(221, 221, 221)
-                        .addComponent(chkModificarObligatorio))
-                    .addGroup(jpModificarCampoLayout.createSequentialGroup()
                         .addGap(195, 195, 195)
                         .addComponent(jLabel12, javax.swing.GroupLayout.PREFERRED_SIZE, 161, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(jpModificarCampoLayout.createSequentialGroup()
-                        .addGap(164, 164, 164)
-                        .addComponent(btnModificarCampo, javax.swing.GroupLayout.PREFERRED_SIZE, 203, javax.swing.GroupLayout.PREFERRED_SIZE))
-                    .addGroup(jpModificarCampoLayout.createSequentialGroup()
-                        .addGap(143, 143, 143)
-                        .addComponent(txtModificarNombreCampo, javax.swing.GroupLayout.PREFERRED_SIZE, 257, javax.swing.GroupLayout.PREFERRED_SIZE))
+                        .addGap(221, 221, 221)
+                        .addComponent(jLabel11, javax.swing.GroupLayout.PREFERRED_SIZE, 108, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(jpModificarCampoLayout.createSequentialGroup()
                         .addGap(221, 221, 221)
-                        .addComponent(jLabel11, javax.swing.GroupLayout.PREFERRED_SIZE, 108, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addContainerGap(163, Short.MAX_VALUE))
+                        .addComponent(chkModificarObligatorio))
+                    .addGroup(jpModificarCampoLayout.createSequentialGroup()
+                        .addGap(198, 198, 198)
+                        .addComponent(chkModificarSinDefecto))
+                    .addGroup(jpModificarCampoLayout.createSequentialGroup()
+                        .addGap(87, 87, 87)
+                        .addComponent(btnModificarCampo, javax.swing.GroupLayout.PREFERRED_SIZE, 134, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addGap(72, 72, 72)
+                        .addComponent(btnCambiarLlave, javax.swing.GroupLayout.PREFERRED_SIZE, 168, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(jpModificarCampoLayout.createSequentialGroup()
+                        .addGap(143, 143, 143)
+                        .addComponent(txtModificarNombreCampo, javax.swing.GroupLayout.PREFERRED_SIZE, 257, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                .addContainerGap(183, Short.MAX_VALUE))
         );
         jpModificarCampoLayout.setVerticalGroup(
             jpModificarCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -662,14 +687,49 @@ public class GUI extends javax.swing.JFrame {
                 .addComponent(jLabel12)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(cbxModificarTipoCampo, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(26, 26, 26)
+                .addGap(21, 21, 21)
                 .addComponent(chkModificarObligatorio)
-                .addGap(33, 33, 33)
-                .addComponent(btnModificarCampo)
-                .addContainerGap(90, Short.MAX_VALUE))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addComponent(chkModificarSinDefecto)
+                .addGap(30, 30, 30)
+                .addGroup(jpModificarCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(btnModificarCampo)
+                    .addComponent(btnCambiarLlave))
+                .addContainerGap(74, Short.MAX_VALUE))
         );
 
         jtpCampos.addTab("Modificar", jpModificarCampo);
+
+        btnEliminarCampo.setText("Eliminar");
+        btnEliminarCampo.addActionListener(this::btnEliminarCampoActionPerformed);
+
+        jLabel24.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
+        jLabel24.setText("Seleccione un campo para eliminarlo");
+
+        javax.swing.GroupLayout jPanel2Layout = new javax.swing.GroupLayout(jPanel2);
+        jPanel2.setLayout(jPanel2Layout);
+        jPanel2Layout.setHorizontalGroup(
+            jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel2Layout.createSequentialGroup()
+                .addContainerGap(116, Short.MAX_VALUE)
+                .addComponent(jLabel24, javax.swing.GroupLayout.PREFERRED_SIZE, 442, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(86, 86, 86))
+            .addGroup(jPanel2Layout.createSequentialGroup()
+                .addGap(285, 285, 285)
+                .addComponent(btnEliminarCampo)
+                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+        );
+        jPanel2Layout.setVerticalGroup(
+            jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(jPanel2Layout.createSequentialGroup()
+                .addGap(116, 116, 116)
+                .addComponent(jLabel24)
+                .addGap(86, 86, 86)
+                .addComponent(btnEliminarCampo)
+                .addContainerGap(215, Short.MAX_VALUE))
+        );
+
+        jtpCampos.addTab("Eliminar", jPanel2);
 
         jLabel4.setFont(new java.awt.Font("Arial Black", 1, 36)); // NOI18N
         jLabel4.setText("Menu Campos");
@@ -679,9 +739,6 @@ public class GUI extends javax.swing.JFrame {
 
         jLabel8.setFont(new java.awt.Font("Arial", 1, 12)); // NOI18N
         jLabel8.setText("Ninguno(texto temporal)");
-
-        btnEliminarCampo.setText("Eliminar Campo Seleccionado");
-        btnEliminarCampo.addActionListener(this::btnEliminarCampoActionPerformed);
 
         javax.swing.GroupLayout jpCamposLayout = new javax.swing.GroupLayout(jpCampos);
         jpCampos.setLayout(jpCamposLayout);
@@ -699,12 +756,9 @@ public class GUI extends javax.swing.JFrame {
                                 .addComponent(jLabel4, javax.swing.GroupLayout.PREFERRED_SIZE, 314, javax.swing.GroupLayout.PREFERRED_SIZE))
                             .addGroup(jpCamposLayout.createSequentialGroup()
                                 .addGap(38, 38, 38)
-                                .addGroup(jpCamposLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(btnEliminarCampo)
-                                    .addGroup(jpCamposLayout.createSequentialGroup()
-                                        .addComponent(jLabel7, javax.swing.GroupLayout.PREFERRED_SIZE, 130, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                        .addComponent(jLabel8, javax.swing.GroupLayout.PREFERRED_SIZE, 255, javax.swing.GroupLayout.PREFERRED_SIZE)))))
+                                .addComponent(jLabel7, javax.swing.GroupLayout.PREFERRED_SIZE, 130, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                .addComponent(jLabel8, javax.swing.GroupLayout.PREFERRED_SIZE, 255, javax.swing.GroupLayout.PREFERRED_SIZE)))
                         .addGap(0, 0, Short.MAX_VALUE)))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jpListar, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
@@ -721,9 +775,7 @@ public class GUI extends javax.swing.JFrame {
                 .addGroup(jpCamposLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(jLabel7, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(jLabel8))
-                .addGap(18, 18, 18)
-                .addComponent(btnEliminarCampo)
-                .addGap(35, 35, 35))
+                .addGap(88, 88, 88))
         );
 
         jpRegistros.setBackground(new java.awt.Color(153, 153, 153));
@@ -1002,40 +1054,45 @@ public class GUI extends javax.swing.JFrame {
 
     private void TextoAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_TextoAceptarActionPerformed
         int max = (int) TextoSpinner.getValue();
-        if (max<=0) return; 
+        if (max <= 0) {
+            avisoEn(DialogTexto, "La longitud máxima debe ser de al menos 1 carácter.");
+            return;
+        }
         String defecto = TextotxtField.getText();
-        if (defecto.getBytes(StandardCharsets.UTF_8).length > max) {
-            JOptionPane.showMessageDialog(DialogTexto, "El valor por defecto excede la longitud máxima");
+        int bytes = defecto.getBytes(StandardCharsets.UTF_8).length;
+        if (bytes > max) {
+            avisoEn(DialogTexto, "El valor por defecto ocupa " + bytes + " bytes y la longitud máxima es " + max
+                    + ".\nAcortá el valor o aumentá la longitud.");
             return;
         }
         try {
             campoResultado = new TextField(nombrePendiente, opcionalPendiente, false, max, defecto);
-        }
-        //<editor-fold defaultstate="collapsed" desc="catch IO">
-        catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(DialogTexto, ex.getMessage());
+        } catch (IllegalArgumentException ex) {
+            avisoEn(DialogTexto, ex.getMessage());
             return;
         }
-            //</editor-fold>
         DialogTexto.setVisible(false);
     }//GEN-LAST:event_TextoAceptarActionPerformed
 
     private void DecimalAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_DecimalAceptarActionPerformed
-       
-       String defecto = DecimaltxtField.getText().trim();
-       if (!defecto.isEmpty()) {
-           try {
-               Double.parseDouble(defecto);
-           } catch (NumberFormatException ex) {
-               aviso("El valor por defecto no es un número válido");
-               return;
-           }
-       }
-       else {
-           return;
-       }
-       campoResultado = new DecimalField(nombrePendiente, opcionalPendiente, false, Double.parseDouble(defecto));
-       DialogDecimal.setVisible(false);
+       String defecto = DecimaltxtField.getText().trim().replace(',', '.');
+        if (defecto.isEmpty()) {
+            avisoEn(DialogDecimal, "Escribí el valor por defecto (por ejemplo 10.47).\nSi no querés uno, cerrá esta ventana y usá la opción sin valor por defecto.");
+            return;
+        }
+        double valor;
+        try {
+            valor = Double.parseDouble(defecto);
+        } catch (NumberFormatException ex) {
+            avisoEn(DialogDecimal, "\"" + defecto + "\" no es un número válido.\nUsá solo dígitos y un punto decimal, por ejemplo 10.47.");
+            return;
+        }
+        if (Double.isNaN(valor) || Double.isInfinite(valor)) {
+            avisoEn(DialogDecimal, "El valor no puede ser NaN ni infinito.");
+            return;
+        }
+        campoResultado = new DecimalField(nombrePendiente, opcionalPendiente, false, valor);
+        DialogDecimal.setVisible(false);
     }//GEN-LAST:event_DecimalAceptarActionPerformed
 
     private void FechaAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_FechaAceptarActionPerformed
@@ -1045,7 +1102,7 @@ public class GUI extends javax.swing.JFrame {
         try {
             java.time.LocalDate.of(anio, mes, dia);
         } catch (java.time.DateTimeException ex) {
-            JOptionPane.showMessageDialog(DialogFecha, "La fecha no es válida");
+            avisoEn(DialogFecha, "La fecha " + dia + "/" + mes + "/" + anio + " no existe en el calendario.");
             return;
         }
         campoResultado = new DateField(nombrePendiente, opcionalPendiente, false, (short) anio, (byte) mes, (byte) dia);
@@ -1075,21 +1132,42 @@ public class GUI extends javax.swing.JFrame {
     private void btnModificarCampoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnModificarCampoActionPerformed
         int i = Lista_Campos.getSelectedIndex();
         if (i < 0) {
-            aviso("Seleccioná un campo de la lista");
+            aviso("Seleccioná primero un campo de la lista para modificarlo.");
             return;
         }
-        Field selected_field = campos.get(i);
-        changeDialogFields(selected_field);
+        Field actual = campos.get(i);
+        changeDialogFields(actual);
         String nombre = validarNombre(txtModificarNombreCampo.getText(), i);
         if (nombre == null) {
             return;
         }
+        int tipo = cbxModificarTipoCampo.getSelectedIndex();
+        if (i == 0 && !tipoValidoParaLlave(tipo)) {
+            aviso("La llave primaria no puede ser de tipo " + TIPOS[tipo] + ".\n" + motivoTipoLlave(tipo)
+                    + "\nSolo puede ser Entero o Texto.");
+            return;
+        }
         boolean opcional = i == 0 ? false : !chkModificarObligatorio.isSelected();
-        Field nuevo = pedirCampo(nombre, opcional, cbxModificarTipoCampo.getSelectedIndex());
+        Field nuevo;
+        if (chkModificarSinDefecto.isSelected()) {
+            if (!opcional && i != 0) {
+                aviso("Un campo sin valor por defecto tiene que permitir vacío.\nDesmarcá \"Obligatorio\" o quitá \"Sin valor por defecto\".");
+                return;
+            }
+            nuevo = crearCampoSinDefecto(nombre, opcional, tipo, actual.isIndexable());
+        } else {
+            nuevo = pedirCampo(nombre, opcional, tipo);
+            if (nuevo != null) {
+                nuevo.setIndexable(actual.isIndexable());
+            }
+        }
         if (nuevo == null) {
             return;
         }
         campos.set(i, nuevo);
+        if (i == 0) {
+            llaveCambiada = true;
+        }
         actualizarLista();
         Lista_Campos.setSelectedIndex(i);
     }//GEN-LAST:event_btnModificarCampoActionPerformed
@@ -1117,12 +1195,12 @@ public class GUI extends javax.swing.JFrame {
             );
         }
         else if (field instanceof DateField dt_field) {
-            this.FechaDiaSpinner.setValue(dt_field.getDay() - Byte.MIN_VALUE);
-            this.FechaMesSpinner.setValue(dt_field.getMonth() - Byte.MIN_VALUE);
+            this.FechaDiaSpinner.setValue((int) dt_field.getDay());
+            this.FechaMesSpinner.setValue((int) dt_field.getMonth());
             this.FechaAnioSpinner.setValue(dt_field.getYear() - Short.MIN_VALUE);
         }
         else if (field instanceof BoolField bool_field) {
-            this.BooleandoTFCmbBox.setSelectedIndex(bool_field.getDft_data());
+            this.BooleandoTFCmbBox.setSelectedIndex(bool_field.getDft_data() == 1 ? 0 : 1);
         }
     }
     
@@ -1133,7 +1211,7 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         if (i == 0) {
-            aviso("No se puede borrar la llave primaria");
+            aviso("La llave primaria no se puede borrar porque identifica cada registro.\nSi querés borrar este campo, primero pasá la llave primaria a otro con \"Hacer llave primaria\".");
             return;
         }
         if (JOptionPane.showConfirmDialog(this, "¿Borrar el campo " + campos.get(i).getName() + "?",
@@ -1180,6 +1258,60 @@ public class GUI extends javax.swing.JFrame {
         // TODO add your handling code here:
     }//GEN-LAST:event_DecimaltxtFieldActionPerformed
 
+    private void Btn_Sin_DefectoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_Btn_Sin_DefectoActionPerformed
+        // TODO add your handling code here:
+        String nombre = validarNombre(txtCrearNombreCampo.getText(), -1);
+        if (nombre == null) {
+            return;
+        }
+        if (chkCrearObligatorio.isSelected()) {
+            aviso("Un campo sin valor por defecto tiene que permitir vacío.\nDesmarcá \"Obligatorio\" o usá \"Crear con valor por defecto\".");
+            return;
+        }
+        Field nuevo = crearCampoSinDefecto(nombre, true, cbxTipoCampo.getSelectedIndex(), false);
+        if (nuevo == null) {
+            return;
+        }
+        campos.add(nuevo);
+        actualizarLista();
+        txtCrearNombreCampo.setText("");
+    }//GEN-LAST:event_Btn_Sin_DefectoActionPerformed
+
+    private void btnCambiarLlaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCambiarLlaveActionPerformed
+        // TODO add your handling code here:
+        int i = Lista_Campos.getSelectedIndex();
+        if (i < 0) {
+            aviso("Seleccioná en la lista el campo que querés convertir en llave primaria.");
+            return;
+        }
+        if (i == 0) {
+            aviso("\"" + campos.get(0).getName() + "\" ya es la llave primaria.");
+            return;
+        }
+        Field nueva = campos.get(i);
+        int tipo = nueva.getFieldType();
+        if (!tipoValidoParaLlave(tipo)) {
+            aviso("\"" + nueva.getName() + "\" no puede ser llave primaria.\n" + motivoTipoLlave(tipo)
+                    + "\nSolo pueden ser llave primaria los campos de tipo Entero o Texto.");
+            return;
+        }
+        Field anterior = campos.get(0);
+        if (JOptionPane.showConfirmDialog(this,
+                "La llave primaria pasará de \"" + anterior.getName() + "\" a \"" + nueva.getName()
+                + "\".\nLa nueva llave será obligatoria y quedará de primera en la lista.\n¿Continuar?",
+                "Cambiar llave primaria", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) != JOptionPane.YES_OPTION) {
+            return;
+        }
+        campos.remove(i);
+        nueva.setOpcional(false);
+        nueva.setIndexable(true);
+        anterior.setIndexable(false);
+        campos.add(0, nueva);
+        llaveCambiada = true;
+        actualizarLista();
+        Lista_Campos.setSelectedIndex(0);
+    }//GEN-LAST:event_btnCambiarLlaveActionPerformed
+
     /**
      * @param args the command line arguments
      */
@@ -1206,8 +1338,6 @@ public class GUI extends javax.swing.JFrame {
     }
     
     private void abrirArchivo(File file) {
-        
-        //ir al archivo .mtdt
         String file_name = file.getName();
         if (file_name.contains(".")) {
             file_name = file_name.split("\\.")[0];
@@ -1215,41 +1345,38 @@ public class GUI extends javax.swing.JFrame {
         file = new File(file.getParent(), file_name + ".dat");
         Path mtdt_file_path = file.toPath();
         Path indx_file_path = new File(file.getParent(), file_name + ".indx").toPath();
-        //
-        
+
         if (!Files.exists(mtdt_file_path) || !Files.exists(indx_file_path)) {
-            txtArchivoActual.setText("[Archivo inválido!]");
+            archivoInvalido("No se pudo abrir \"" + file_name + "\".\nCada archivo necesita su " + file_name
+                    + ".dat y su " + file_name + ".indx en la misma carpeta.");
             return;
         }
-        
+
         campos.clear();
-        
+        llaveCambiada = false;
+
         try {
             archivo_actual = Functions.isFileValid(file) ? file : null;
-            //<editor-fold defaultstate="collapsed" desc="catch IO">
         } catch (IOException ex) {
-            System.getLogger(GUI.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
-            //</editor-fold>
+            archivoInvalido("No se pudo leer el archivo: " + ex.getMessage());
+            return;
         }
 
-        if (archivo_actual != null) {
-            txtArchivoActual.setText(archivo_actual.getName());
-            try {
-                Field[] fields = Functions.getFieldsFromMetadata(archivo_actual);
-                for (int i = 0; i < fields.length; i++) {
-                    campos.add(fields[i]);
-                }
-                //<editor-fold defaultstate="collapsed" desc="catch IO">
-            } catch (IOException ex) {
-                System.getLogger(GUI.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
-                //</editor-fold>
+        if (archivo_actual == null) {
+            archivoInvalido("El archivo no es válido: no pertenece a este programa o es de otra versión del formato.");
+            return;
+        }
+
+        try {
+            for (Field f : Functions.getFieldsFromMetadata(archivo_actual)) {
+                campos.add(f);
             }
+        } catch (IOException | RuntimeException ex) {
+            archivoInvalido("El archivo está dañado: no se pudo leer la estructura de sus campos.");
+            return;
         }
-        else {
-            txtArchivoActual.setText("[Archivo inválido!]");
-            return;//evitar ejevutar actualizar tabla(si se ahce causa out of bounds)
-        }
-        
+
+        txtArchivoActual.setText(archivo_actual.getName());
         actualizarLista();
         actualizarBotones();
     }
@@ -1269,20 +1396,26 @@ public class GUI extends javax.swing.JFrame {
     
     private void actualizarLista() {
         modeloCampos.clear();
-        for (Field f : campos) {
-            modeloCampos.addElement(describir(f));
+        for (int i = 0; i < campos.size(); i++) {
+            modeloCampos.addElement((i == 0 ? "[PK] " : "") + describir(campos.get(i)));
         }
-        this.jLabel8.setText(describir(campos.get(0)));
+        jLabel8.setText(campos.isEmpty() ? "" : describir(campos.get(0)));
     }
     
     private String describir(Field f) {
-        return f.getName() + "  [" + TIPOS[f.getFieldType()] + "]" + (f.isOpcional() ? "" : "  (obligatorio)");
+        return f.getName() + "  [" + TIPOS[f.getFieldType()] + "]"
+                + (f.isOpcional() ? "" : "  (obligatorio)")
+                + (f.isSinDefecto() ? "  (sin valor por defecto)" : "");
     }
 
     private void aviso(String mensaje) {
-        JOptionPane.showMessageDialog(this, mensaje);
+        JOptionPane.showMessageDialog(this, mensaje, "Advertencia", JOptionPane.WARNING_MESSAGE);
     }
 
+    private void avisoEn(java.awt.Component padre, String mensaje) {
+        JOptionPane.showMessageDialog(padre, mensaje, "Advertencia", JOptionPane.WARNING_MESSAGE);
+    }
+    
     private void configurarSpinners() {
         EnteroJSpinner.setModel(new SpinnerNumberModel(0, Integer.MIN_VALUE, Integer.MAX_VALUE, 1));
         TextoSpinner.setModel(new SpinnerNumberModel(0, 0, 65535, 1));
@@ -1295,16 +1428,16 @@ public class GUI extends javax.swing.JFrame {
     private String validarNombre(String texto, int indiceIgnorado) {
         String nombre = texto.trim();
         if (nombre.isEmpty()) {
-            aviso("El nombre no puede estar vacío");
+            aviso("El nombre no puede estar vacío: cada campo necesita un nombre para identificarlo.");
             return null;
         }
         if (nombre.getBytes(StandardCharsets.UTF_8).length > 255) {
-            aviso("El nombre es demasiado largo");
+            aviso("El nombre es demasiado largo: el máximo es 255 bytes.");
             return null;
         }
         for (int i = 0; i < campos.size(); i++) {
             if (i != indiceIgnorado && campos.get(i).getName().equalsIgnoreCase(nombre)) {
-                aviso("Ya existe un campo con ese nombre");
+                aviso("Ya existe un campo llamado \"" + campos.get(i).getName() + "\".\nLos nombres no se pueden repetir (no importan las mayúsculas).");
                 return null;
             }
         }
@@ -1325,13 +1458,72 @@ public class GUI extends javax.swing.JFrame {
 
     private void guardarCampos() {
         if (archivo_actual == null) {
-            aviso("No hay un archivo cargado, intenta abrir uno!");
+            aviso("No hay un archivo cargado. Creá o abrí uno desde el menú Archivo.");
             return;
         }
         try {
             Functions.writeFieldMetadata(archivo_actual, campos.toArray(new Field[0]));
+            if (llaveCambiada) {
+                String base = archivo_actual.getName().replace(".dat", "");
+                File indice = new File(archivo_actual.getParent(), base + ".indx");
+                Functions.writeIndexHeader(indice, new IndexHeader(base, campos.get(0), true));
+                llaveCambiada = false;
+            }
+            JOptionPane.showMessageDialog(this, "Archivo guardado correctamente.");
         } catch (IOException ex) {
-            aviso("No se pudo guardar la metadata: " + ex.getMessage());
+            aviso("No se pudo guardar el archivo: " + ex.getMessage());
+        }
+    }
+    
+    private boolean tipoValidoParaLlave(int tipo) {
+        return tipo == 0 || tipo == 1;
+    }
+    
+    private String motivoTipoLlave(int tipo) {
+        switch (tipo) {
+            case 2: return "Fecha: varios registros pueden tener la misma fecha, así que no identifica un registro.";
+            case 3: return "Decimal: los números con decimales no se comparan de forma exacta.";
+            case 4: return "Booleano: solo tiene dos valores, no puede ser único para cada registro.";
+            default: return "";
+        }
+    }
+    
+    
+    private Field crearCampoSinDefecto(String nombre, boolean opcional, int tipo, boolean indexable) {
+        Field f;
+        switch (tipo) {
+            case 0 -> f = new IntField(nombre, opcional, indexable, 0);
+            case 1 -> {
+                Integer max = pedirLongitudTexto();
+                if (max == null) {
+                    return null;
+                }
+                f = new TextField(nombre, opcional, indexable, max, "");
+            }
+            case 2 -> f = new DateField(nombre, opcional, indexable, (short) 1970, (byte) 1, (byte) 1);
+            case 3 -> f = new DecimalField(nombre, opcional, indexable, 0.0);
+            default -> f = new BoolField(nombre, opcional, indexable, false);
+        }
+        f.setSinDefecto(true);
+        return f;
+    }
+    
+    private Integer pedirLongitudTexto() {
+        while (true) {
+            String entrada = JOptionPane.showInputDialog(this, "Longitud máxima del texto (1 a 65535):",
+                    "Campo de texto", JOptionPane.QUESTION_MESSAGE);
+            if (entrada == null) {
+                return null;
+            }
+            try {
+                int max = Integer.parseInt(entrada.trim());
+                if (max >= 1 && max <= 65535) {
+                    return max;
+                }
+                aviso("La longitud máxima debe estar entre 1 y 65535.");
+            } catch (NumberFormatException ex) {
+                aviso("\"" + entrada + "\" no es un número entero válido.");
+            }
         }
     }
     
@@ -1341,11 +1533,21 @@ public class GUI extends javax.swing.JFrame {
         jpCampos.setVisible(false);
     
     }
+    
+    private void archivoInvalido(String motivo) {
+        archivo_actual = null;
+        campos.clear();
+        actualizarLista();
+        txtArchivoActual.setText("[Archivo inválido!]");
+        actualizarBotones();
+        aviso(motivo);
+    }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JComboBox<String> BooleandoTFCmbBox;
     private javax.swing.JButton BooleanoAceptar;
     private javax.swing.JButton Btn_Def_Valores;
+    private javax.swing.JButton Btn_Sin_Defecto;
     private javax.swing.JPanel Dec;
     private javax.swing.JButton DecimalAceptar;
     private javax.swing.JTextField DecimaltxtField;
@@ -1374,6 +1576,7 @@ public class GUI extends javax.swing.JFrame {
     private javax.swing.JTextField TextotxtField;
     private javax.swing.JToggleButton btnBorrarRegsitro;
     private javax.swing.JButton btnBuscarRegistro;
+    private javax.swing.JButton btnCambiarLlave;
     private javax.swing.JToggleButton btnCampos;
     private javax.swing.JToggleButton btnCargarRegistros;
     private javax.swing.JButton btnEliminarCampo;
@@ -1386,6 +1589,7 @@ public class GUI extends javax.swing.JFrame {
     private javax.swing.JComboBox<String> cbxTipoCampo;
     private javax.swing.JCheckBox chkCrearObligatorio;
     private javax.swing.JCheckBox chkModificarObligatorio;
+    private javax.swing.JCheckBox chkModificarSinDefecto;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel10;
     private javax.swing.JLabel jLabel11;
@@ -1402,6 +1606,7 @@ public class GUI extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel21;
     private javax.swing.JLabel jLabel22;
     private javax.swing.JLabel jLabel23;
+    private javax.swing.JLabel jLabel24;
     private javax.swing.JLabel jLabel26;
     private javax.swing.JLabel jLabel27;
     private javax.swing.JLabel jLabel28;
@@ -1414,6 +1619,7 @@ public class GUI extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel8;
     private javax.swing.JLabel jLabel9;
     private javax.swing.JPanel jPanel1;
+    private javax.swing.JPanel jPanel2;
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JScrollPane jScrollPane2;
     private javax.swing.JMenuItem jmiAbrir;

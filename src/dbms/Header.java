@@ -19,7 +19,7 @@ public class Header {
     */
     private static final int FIXED_SIZE = 14;
     public static final byte[] SIGNATURE = {18, 84, -47, 21};
-    public static final short VERSION = 10;
+    public static final short VERSION = 11;
     
     private byte av_policy = 0;
     private int av_head = -1;

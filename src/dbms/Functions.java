@@ -146,6 +146,8 @@ public class Functions {
                 boolean indexable = bb.get() == 01;
                 // es obligatorio?
                 boolean opt = bb.get() == 01;
+                // valor por defecto?
+                boolean sinDefecto = bb.get() == 01;
                 // nombre de campo
                 byte field_name_size = (byte)(bb.get() - Byte.MIN_VALUE);
                 byte[] string_buffer = new byte[field_name_size];
@@ -159,7 +161,7 @@ public class Functions {
                 switch (type) {
                     case 0:
                         int dft_data_0 = bb.getInt();
-                        new_field = new IntField(name, opt, false, dft_data_0);
+                        new_field = new IntField(name, opt, indexable, dft_data_0);
                         break;
                     case 1:
                         int max_size = bb.getShort() - Short.MIN_VALUE;
@@ -179,14 +181,17 @@ public class Functions {
 //                        int whole_p = bb.getInt();
 //                        int rational_p = bb.getInt();
                         double dft = bb.getDouble();
-                        new_field = new DecimalField(name, indexable, opt, dft);
+                        new_field = new DecimalField(name, opt, indexable, dft);
                         break;
                     case 4:
                         byte dft_data_4 = bb.get();
                         new_field = new BoolField(name, opt, indexable, dft_data_4 == 01);
                         break;
+                    default:
+                        throw new IllegalArgumentException("Tipo de campo desconocido");
                 }
                 
+                new_field.setSinDefecto(sinDefecto);
                 fields[i] = new_field;
                 
                 //reposicionar
