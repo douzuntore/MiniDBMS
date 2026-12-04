@@ -80,7 +80,7 @@ public class Functions {
             FileChannel fc = raf.getChannel();
             
             // ir sobre el header
-            int position = 11;
+            int position = 19;
             ByteBuffer bb = ByteBuffer.allocate(Short.BYTES);
             fc.read(bb, position);
             bb.rewind();
@@ -104,7 +104,15 @@ public class Functions {
                 for (int j = 0; j < field_bb.length; j++) {
                     position += field_bb[j].capacity();
                 }
-            }                       
+            }
+            
+            // escribir tamaño total de encabezado
+            position -= 6;
+            bb = ByteBuffer.allocate(Long.BYTES);
+            bb.putLong(position);
+            // despues de firma y versión
+            fc.write(bb.rewind(), 6);
+            //
             
         }
     }
@@ -115,7 +123,7 @@ public class Functions {
             FileChannel fc = raf.getChannel();
             
             // ir sobre el header
-            int position = 11;
+            long position = 19;
             ByteBuffer bb = ByteBuffer.allocate(Short.BYTES);
             fc.read(bb, position);
             bb.rewind();
@@ -147,12 +155,13 @@ public class Functions {
                 // es obligatorio?
                 boolean opt = bb.get() == 01;
                 // valor por defecto?
-                boolean sinDefecto = bb.get() == 01;
+                boolean has_dft = bb.get() == 01;
                 // nombre de campo
                 byte field_name_size = (byte)(bb.get() - Byte.MIN_VALUE);
                 byte[] string_buffer = new byte[field_name_size];
                 bb.get(string_buffer);
                 String name = new String(string_buffer, StandardCharsets.UTF_8);
+                bb.position(bb.position() + (50 - field_name_size));
                 // tipo de dato
                 byte type = bb.get();
                 
@@ -191,7 +200,7 @@ public class Functions {
                         throw new IllegalArgumentException("Tipo de campo desconocido");
                 }
                 
-                new_field.setSinDefecto(sinDefecto);
+                new_field.set_if_dft(has_dft);
                 fields[i] = new_field;
                 
                 //reposicionar

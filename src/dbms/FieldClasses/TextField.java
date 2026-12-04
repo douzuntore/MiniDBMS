@@ -51,7 +51,7 @@ public class TextField extends Field {
         
         total_size = 0;
         
-        ByteBuffer bb = ByteBuffer.allocate(sub_fixed_size + (dft_data_size - Short.MIN_VALUE )).position(0);
+        ByteBuffer bb = ByteBuffer.allocate(sub_fixed_size + (max_size - Short.MIN_VALUE)).position(0);
         bb.put(getFieldType());
         bb.putShort(max_size);
         bb.putShort(dft_data_size);

@@ -804,6 +804,7 @@ public class GUI extends javax.swing.JFrame {
         btnModificarRegistro.setText("Modificar");
 
         btnIntroducirRegistro.setText("Introducir");
+        btnIntroducirRegistro.addActionListener(this::btnIntroducirRegistroActionPerformed);
 
         btnCargarRegistros.setText("Cargar Registros de Prueba");
 
@@ -1312,6 +1313,10 @@ public class GUI extends javax.swing.JFrame {
         Lista_Campos.setSelectedIndex(0);
     }//GEN-LAST:event_btnCambiarLlaveActionPerformed
 
+    private void btnIntroducirRegistroActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnIntroducirRegistroActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_btnIntroducirRegistroActionPerformed
+
     /**
      * @param args the command line arguments
      */
@@ -1405,7 +1410,7 @@ public class GUI extends javax.swing.JFrame {
     private String describir(Field f) {
         return f.getName() + "  [" + TIPOS[f.getFieldType()] + "]"
                 + (f.isOpcional() ? "" : "  (obligatorio)")
-                + (f.isSinDefecto() ? "  (sin valor por defecto)" : "");
+                + (f.has_dft() ? "  (sin valor por defecto)" : "");
     }
 
     private void aviso(String mensaje) {
@@ -1504,7 +1509,7 @@ public class GUI extends javax.swing.JFrame {
             case 3 -> f = new DecimalField(nombre, opcional, indexable, 0.0);
             default -> f = new BoolField(nombre, opcional, indexable, false);
         }
-        f.setSinDefecto(true);
+        f.set_if_dft(true);
         return f;
     }
     

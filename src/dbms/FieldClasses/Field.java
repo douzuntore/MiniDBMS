@@ -14,12 +14,12 @@ import java.nio.charset.StandardCharsets;
 public abstract class Field {
     
     // datos que NO serán escritos en encabezado !!
-    private static final byte FIXED_SIZE = 4;
+    private static final byte FIXED_SIZE = 54;
     
     // datos escritos en encabezado !!
-    protected byte sinDefecto;
     protected byte indexable;
     protected byte opt;
+    protected byte has_dft;
     protected int total_size = 0;
     protected byte name_size;
     protected String name;
@@ -32,7 +32,7 @@ public abstract class Field {
         
         this.name_size = (byte)(name.getBytes(StandardCharsets.UTF_8).length + Byte.MIN_VALUE);
         
-        if (name_size - Byte.MIN_VALUE > 256) {
+        if (name_size - Byte.MIN_VALUE > 50) {
             throw new IllegalArgumentException("Nombre muy grande");
         }
         
@@ -46,22 +46,22 @@ public abstract class Field {
     
     protected ByteBuffer getGeneralData() {
         
-        ByteBuffer bb = ByteBuffer.allocate(FIXED_SIZE + (name_size - Byte.MIN_VALUE));
+        ByteBuffer bb = ByteBuffer.allocate(FIXED_SIZE);
         bb.put(indexable);
         bb.put(opt);
-        bb.put(sinDefecto);
+        bb.put(has_dft);
         bb.put(name_size);
         bb.put(name.getBytes(StandardCharsets.UTF_8));
         total_size += bb.capacity();
         return bb;
         
     }
-    public boolean isSinDefecto() { 
-        return sinDefecto == 1; 
+    public boolean has_dft() { 
+        return has_dft == 1; 
     }
     
-    public void setSinDefecto(boolean valor) { 
-        this.sinDefecto = (byte)(valor ? 1 : 0); 
+    public void set_if_dft(boolean valor) { 
+        this.has_dft = (byte)(valor ? 1 : 0); 
     }
     
     public boolean isIndexable() { 

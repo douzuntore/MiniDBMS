@@ -1389,6 +1389,9 @@
                   <Properties>
                     <Property name="text" type="java.lang.String" value="Introducir"/>
                   </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnIntroducirRegistroActionPerformed"/>
+                  </Events>
                 </Component>
                 <Component class="javax.swing.JToggleButton" name="btnCargarRegistros">
                   <Properties>
