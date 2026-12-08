@@ -234,8 +234,9 @@ public class BTree {
                     while (p_child.children != null) {
                         p_child = p_child.children.getLast();
                     }
-                    Key predecessor = p_child.keys.removeLast();
+                    Key predecessor = p_child.keys.getLast();
                     keys.set(search_pos, predecessor);
+                    p_child.delete(predecessor);
                 }
                 else if (children.get(search_pos + 1).keys.size() > min_keys()) {
                     // reemplazar por sucesor
@@ -243,8 +244,9 @@ public class BTree {
                     while (s_child.children != null) {
                         s_child = s_child.children.getFirst();
                     }
-                    Key successor = s_child.keys.removeFirst();
+                    Key successor = s_child.keys.getFirst();
                     keys.set(search_pos, successor);
+                    s_child.delete(successor);
                 }
                 else {
                     merge(search_pos);
