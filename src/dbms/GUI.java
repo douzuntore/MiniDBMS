@@ -4,6 +4,7 @@
  */
 package dbms;
 
+import dbms.Arbol.BTree;
 import dbms.FieldClasses.*;
 import java.io.File;
 import java.io.IOException;
@@ -38,6 +39,8 @@ public class GUI extends javax.swing.JFrame {
      * Creates new form GUI
      */
     public GUI() {
+        
+        Functions.test();
         
         initComponents();
         

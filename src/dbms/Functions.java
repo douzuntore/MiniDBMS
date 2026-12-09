@@ -4,6 +4,8 @@
  */
 package dbms;
 
+import dbms.Arbol.BTree;
+import dbms.Arbol.Key;
 import dbms.FieldClasses.*;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -210,6 +212,24 @@ public class Functions {
             return fields;
             
         }
+    }
+    
+    static void test() {
+        
+        BTree tree = new BTree(4);
+        
+        for (int i = 1; i < 8; i++) {
+            tree.insert(intToKey(i * 5));
+        }
+        
+        tree.delete(intToKey(5));
+        
+    }
+    
+    static Key intToKey(int i) {
+        ByteBuffer bb = ByteBuffer.allocate(4);
+        bb.putInt(i);
+        return new Key(bb.array());
     }
     
 }
