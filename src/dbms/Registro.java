@@ -1,264 +1,397 @@
 package dbms;
 
-
+import dbms.Arbol.Key;
 import dbms.FieldClasses.BoolField;
 import dbms.FieldClasses.DateField;
 import dbms.FieldClasses.DecimalField;
 import dbms.FieldClasses.Field;
 import dbms.FieldClasses.IntField;
 import dbms.FieldClasses.TextField;
-import java.io.File;
-import java.io.RandomAccessFile;
+import java.io.IOException;
+import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.util.ArrayList;
-import javax.swing.JOptionPane;
-
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 
 /**
+ * Un registro de longitud variable. NO tiene nada de interfaz gráfica: la GUI le pasa textos
+ * y si algo es inválido lanza IllegalArgumentException con un mensaje listo para mostrar.
  *
- * @author Jafet
+ * Formato del CUERPO (lo que va entre "estado" y el boundary tag del bloque), por cada campo, en orden:
+ *   [1 byte: 0 = vacío, 1 = hay valor]  y si hay valor:
+ *     Entero   : 4 bytes
+ *     Decimal  : 8 bytes (double)
+ *     Booleano : 1 byte (0/1)
+ *     Fecha    : día (1) + mes (1) + año (short, 2)
+ *     Texto    : largo en bytes UTF-8 (short sin signo, 2) + bytes
+ * El bloque completo lo arma AvailList: [tamaño 4][estado 1][cuerpo][relleno][tamaño 4]
+ *
+ * Valores en memoria: Integer, Double, Boolean, LocalDate, String, o null (vacío).
+ * Los valores vacíos NO se indexan.
  */
 public class Registro {
-    ArrayList<Object> datos = new ArrayList<>();
-    int size;
-    long offset;
-    boolean status;
-    
-    
-    public static boolean esValido(String cadena) {
-    return cadena == null || cadena.trim().isEmpty();
-}
 
-    public Registro( ArrayList<Field> campos) {//datos desde gui
-         int total = 4 +1 ; // tama;o de registro 4(int/tamanio)+1(boolean/estado)
+    private static final byte VACIO = 0;
+    private static final byte PRESENTE = 1;
+
+    private final ArrayList<Field> campos;
+    private final ArrayList<Object> datos = new ArrayList<>();
+    private int offset = -1;
+
+    // ------------------------------------------------------------------ construcción
+
+    /** Construye y VALIDA un registro a partir de lo que escribió el usuario (un texto por campo). */
+    public Registro(ArrayList<Field> campos, String[] textos, int posPrimaria) {
+        if (campos == null || textos == null || campos.size() != textos.length) {
+            throw new IllegalArgumentException("La cantidad de valores no coincide con la cantidad de campos.");
+        }
+        this.campos = campos;
         for (int i = 0; i < campos.size(); i++) {
-            Field c = campos.get(i);
-            if (i==0 && datos.size()!=0) {
-                datos.clear();
+            datos.add(convertir(campos.get(i), textos[i], i == posPrimaria)); // la llave primaria es el campo 0
+        }
+    }
+
+    private Registro(ArrayList<Field> campos) {
+        this.campos = campos;
+    }
+
+    // ------------------------------------------------------------------ validación / conversión
+
+    /**
+     * Texto -> valor. Si el texto está vacío:
+     *  - llave primaria: error siempre (nunca se usa valor por defecto);
+     *  - campo opcional: queda vacío (null);
+     *  - campo obligatorio: usa el valor por defecto si el campo tiene uno; si no, error.
+     */
+    private static Object convertir(Field f, String texto, boolean esPrimaria) {
+        String t = texto == null ? "" : texto.trim();
+        if (t.isEmpty()) {
+            if (esPrimaria) {
+                throw new IllegalArgumentException("La llave primaria \"" + f.getName() + "\" no puede estar vacía.");
             }
-            if (c instanceof BoolField) {
-                String dato = JOptionPane.showInputDialog("Ingrese el valor del boolesn 1(true) o 0(false)");
-                esValido(dato);
-                while ((dato!="1" && dato!="0")) {
-                    dato = JOptionPane.showInputDialog("Valor no permitido, debeser 1(true) o 0(false)");
+            if (f.isOpcional()) {
+                return null;
+            }
+            if (tieneDefecto(f)) {
+                return valorPorDefecto(f);
+            }
+            throw new IllegalArgumentException("El campo \"" + f.getName() + "\" es obligatorio.");
+        }
+        return parsear(f, t);
+    }
+
+    // OJO: en este proyecto Field.has_dft() == true significa "SIN valor por defecto"
+    // (la GUI llama set_if_dft(true) en "Crear sin valor por defecto").
+    private static boolean tieneDefecto(Field f) {
+        return !f.has_dft();
+    }
+
+    /** Texto NO vacío -> valor del tipo del campo (sirve también para buscar por llave en la GUI). */
+    public static Object parsear(Field f, String texto) {
+        String t = texto == null ? "" : texto.trim();
+        if (t.isEmpty()) {
+            throw new IllegalArgumentException("El campo \"" + f.getName() + "\" está vacío.");
+        }
+        String nombre = f.getName();
+        try {
+            if (f instanceof IntField) {
+                return Integer.valueOf(t);
+            }
+            if (f instanceof DecimalField) {
+                double d = Double.parseDouble(t.replace(',', '.'));
+                if (Double.isNaN(d) || Double.isInfinite(d)) {
+                    throw new NumberFormatException();
                 }
-                boolean bool=false;
-                if (dato=="1") {
-                    bool=true;
+                return d;
+            }
+            if (f instanceof BoolField) {
+                String b = t.toLowerCase();
+                if (b.equals("1") || b.equals("true") || b.equals("si") || b.equals("sí")) {
+                    return Boolean.TRUE;
                 }
-               datos.add(bool);
-               total++;
-            }else if(c instanceof DateField){
-                total+=1+1+2;// 1(byte/dia) + 1(byte/mes) + 2(short/anio) 
-                  String dato = JOptionPane.showInputDialog("Ingrese el Dia(1 a 31): ");
-                  esValido(dato);
-                  int dia=0;
-                 do{
-                  try{
-                        dia= Integer.parseInt(dato);
-                  }catch(Exception e){
-                      dia=0;
-                  }
-                  if (dia<1 || dia>12) dato = JOptionPane.showInputDialog("Tiene que ser un numero \n Ingrese el Dia(1 a 31): ");
-                  
-                 }while(dia<1 || dia>12);
-                 
-                 
-                 
-                  String dato2 = JOptionPane.showInputDialog("Ingrese el Dia(1 a 31): ");
-                  esValido(dato2);
-                  int mes=0;
-                 do{
-                  try{
-                        mes= Integer.parseInt(dato2);
-                  }catch(Exception e){
-                      mes=0;
-                  }
-                 if (mes<1 || mes>12) dato2 = JOptionPane.showInputDialog("Tiene que ser un numero \n Ingrese el Mes(1 a 12): ");
-                  
-                 }while(mes<1 || mes>12);
-                 
-                 
-                 
-                  String dato3 = JOptionPane.showInputDialog("Ingrese el anio(minim 1900): ");
-                  esValido(dato3);
-                  int anio=0;
-                 do{
-                  try{
-                        anio= Integer.parseInt(dato3);
-                  }catch(Exception e){
-                      anio=0;
-                  }
-                  if(anio<1900) dato3 = JOptionPane.showInputDialog("Tiene que ser un numero \n Ingrese el Dia: ");
-                  
-                 }while(anio<1900 );
-                String fecha = dia+"|"+mes+"|"+anio;
-                datos.add(fecha);
-                 
-                 
-            }else if(c instanceof IntField){
-                total+=4;// 4(int/valor)
-                 String dato = JOptionPane.showInputDialog("Ingrese el valor(entero, si se escribe un  decimal se va a cortar el decimal): ");
-                 esValido(dato);
-                  int numero=0;
-                  boolean esNumero=false;
-                 System.out.println(dato);
-                 do{
-                  try{
-                        numero= Integer.parseInt(dato);
-                        System.out.println("-dds-"+numero);
-                        esNumero=true;
-                  }catch(Exception e){
-                      numero=0;
-                      System.out.println("error meh");
-                  }
-                  if(!esNumero)dato = JOptionPane.showInputDialog("Tiene que ser un numero \n Ingrese el valor: ");
-                  
-                 }while(!esNumero);
-                 datos.add(numero);
-            }else if(c instanceof DecimalField){
-                total+=8;//8(double/valor)
-                  String dato = JOptionPane.showInputDialog("Ingrese el valor(decimal), si se escribe un  decimal se va a cortar el decimal): ");
-                  esValido(dato);
-                  double numero=0;
-                  boolean esNumero=false;
-                 
-                 do{
-                  try{
-                        numero= Double.parseDouble(dato);
-                        esNumero=true;
-                  }catch(Exception e){
-                      
-                  }
-                  if(!esNumero)dato = JOptionPane.showInputDialog("Tiene que ser un numero d \n Ingrese el valor: ");
-                  
-                 }while(!esNumero);
-                 datos.add(numero);
-                
-                
-            }else if(c instanceof TextField){
-                 
-                 total+= 2; //(short/indicador dentro de registro de cuanto mida)
-      
-                 String dato = JOptionPane.showInputDialog("Ingrese la cadena:") ;
-                 esValido(dato);
-                  total+= dato.length();//tamanio de cadena
-                datos.add(dato);
-                
-                
+                if (b.equals("0") || b.equals("false") || b.equals("no")) {
+                    return Boolean.FALSE;
+                }
+                throw new IllegalArgumentException("\"" + nombre + "\" debe ser 1/0, true/false o sí/no.");
+            }
+            if (f instanceof DateField) {
+                String[] p = t.split("[/\\-|]");
+                if (p.length != 3) {
+                    throw new IllegalArgumentException("\"" + nombre + "\" debe tener formato dd/mm/aaaa.");
+                }
+                int d = Integer.parseInt(p[0].trim());
+                int m = Integer.parseInt(p[1].trim());
+                int y = Integer.parseInt(p[2].trim());
+                if (y < 1900 || y > 9999) {
+                    throw new IllegalArgumentException("\"" + nombre + "\": el año debe estar entre 1900 y 9999.");
+                }
+                return LocalDate.of(y, m, d);
+            }
+            if (f instanceof TextField) {
+                int max = ((TextField) f).getMax_size() - Short.MIN_VALUE; // se guarda con desplazamiento
+                int bytes = t.getBytes(StandardCharsets.UTF_8).length;
+                if (bytes > max) {
+                    throw new IllegalArgumentException("\"" + nombre + "\" mide " + bytes
+                            + " bytes y el máximo es " + max + ".");
+                }
+                return t;
+            }
+        } catch (NumberFormatException e) {
+            if (f instanceof IntField) {
+                throw new IllegalArgumentException("\"" + nombre + "\" debe ser un número entero.");
+            }
+            if (f instanceof DateField) {
+                throw new IllegalArgumentException("\"" + nombre + "\" debe tener formato dd/mm/aaaa con números.");
+            }
+            throw new IllegalArgumentException("\"" + nombre + "\" debe ser un número decimal.");
+        } catch (DateTimeException e) {
+            throw new IllegalArgumentException("\"" + nombre + "\": esa fecha no existe.");
+        }
+        throw new IllegalArgumentException("Tipo de campo desconocido en \"" + nombre + "\".");
+    }
+
+    private static Object valorPorDefecto(Field f) {
+        if (f instanceof IntField) {
+            return ((IntField) f).getDft_data();
+        }
+        if (f instanceof DecimalField) {
+            return ((DecimalField) f).getDft_data();
+        }
+        if (f instanceof BoolField) {
+            return ((BoolField) f).getDft_data() == 1;
+        }
+        if (f instanceof TextField) {
+            return ((TextField) f).getDft_data();
+        }
+        DateField df = (DateField) f;
+        return LocalDate.of(df.getYear() - Short.MIN_VALUE, df.getMonth(), df.getDay());
+    }
+
+    // ------------------------------------------------------------------ bytes
+
+    private int tamanioCuerpo() {
+        int total = 0;
+        for (Object v : datos) {
+            total += 1;
+            if (v == null) {
+                continue;
+            }
+            if (v instanceof Integer) {
+                total += 4;
+            } else if (v instanceof Double) {
+                total += 8;
+            } else if (v instanceof Boolean) {
+                total += 1;
+            } else if (v instanceof LocalDate) {
+                total += 4;
+            } else {
+                total += 2 + ((String) v).getBytes(StandardCharsets.UTF_8).length;
             }
         }
-          size=total;
-          status=true;
-    
+        return total;
     }
-    
-    
-    
-    
-    
-    
-    long insert( ArrayList<Field> campos, String  direccionArchivo ){
-        long availList=-1;
-        boolean existe=false;
-       if(existe){//buscar llave
-           return -1;
-       }
-        
-       
-           ByteBuffer file_bb = ByteBuffer.allocate(size);//buffer con el tama;o exacro del registro
-           file_bb.putInt(size);//escribe el tamnio del archivo
-           file_bb.put((byte)1);//escribe el esatdo del archivo (activo)
-           //escribir en el buffer
-          for (int i = 0; i < campos.size(); i++) {
-            Field c = campos.get(i);
-            if (c instanceof BoolField) {
-               file_bb.put((byte)datos.get(i));
-            }else if(c instanceof DateField){
-                String fecha = (String)datos.get(i);
-                // el fromato que tiene la fecah en datos es dia|mes|anio;
-                String[] separados = fecha.split("|");//separa los datos
 
-                
-                int diaInt = Integer.getInteger(separados[0]);//casteo a int
-                byte dia= (byte)diaInt;//casteo a byte para ingresarlo
-                int mesInt = Integer.getInteger(separados[1]);
-                byte mes= (byte)mesInt;
-                int anioInt = Integer.getInteger(separados[2]);
-                short anio= (byte)anioInt;//casteo a short para ingresarlo
-                 file_bb.put(dia);
-                  file_bb.put(mes);
-                   file_bb.putShort(anio);
-                
-            }else if(c instanceof IntField){
-               
-                 file_bb.putInt((int)datos.get(i));
-            }else if(c instanceof DecimalField){
-                
-                file_bb.putDouble((double)datos.get(i));
-            }else if(c instanceof TextField){
-                 String cadena = (String)datos.get(i);
-                 file_bb.putShort((short)cadena.length());
-        
-                 file_bb.put(cadena.getBytes(StandardCharsets.UTF_8));
+    /** Solo los campos, sin tamaño ni estado (eso lo agrega AvailList). */
+    public byte[] aBytes() {
+        ByteBuffer bb = ByteBuffer.allocate(tamanioCuerpo());
+        for (Object v : datos) {
+            if (v == null) {
+                bb.put(VACIO);
+                continue;
             }
-            
-        }    
-          file_bb.flip();
-          File file = new File(direccionArchivo);
-          
-          long offset = -1; //llamar a buscar hueco de availlist
-          
-          
-        //escribir ene el archivo
-       
-        System.out.println("size:");
-        System.out.println(size);
-        if (offset==-1) {//no hay hueco 
-            try (RandomAccessFile raf = new RandomAccessFile(file,"rw")) {//so
-                
-                     FileChannel fc = raf.getChannel();
-                     offset = fc.size();
-                      System.out.println("fin archivo : "+offset);
-                     fc.write(file_bb, offset);
-                      System.out.println("nuevo fin  archivo : "+fc.size());
-                    
-             
-             
+            bb.put(PRESENTE);
+            if (v instanceof Integer) {
+                bb.putInt((Integer) v);
+            } else if (v instanceof Double) {
+                bb.putDouble((Double) v);
+            } else if (v instanceof Boolean) {
+                bb.put((byte) (((Boolean) v) ? 1 : 0));
+            } else if (v instanceof LocalDate) {
+                LocalDate d = (LocalDate) v;
+                bb.put((byte) d.getDayOfMonth());
+                bb.put((byte) d.getMonthValue());
+                bb.putShort((short) d.getYear());
+            } else {
+                byte[] s = ((String) v).getBytes(StandardCharsets.UTF_8);
+                bb.putShort((short) s.length);
+                bb.put(s);
             }
-            catch (Exception e) {
-                return -1;
-            }
-        }else{
-                
-            //en trabajo
-            try (RandomAccessFile raf = new RandomAccessFile(file, "rw")) {//solo r
-                 FileChannel fc = raf.getChannel();
-                 
-                fc.read(file_bb, offset);
-                
-                    
-                    
-             fc.write(file_bb, offset);
-             
-            }
-            catch (Exception e) {
-                return -1;
-            }
-            
-        }//
-        
-    return offset;
-    
+        }
+        return bb.array();
     }
-    
-    
-    
-    
+
+    public static Registro desdeBytes(ArrayList<Field> campos, byte[] cuerpo) {
+        Registro r = new Registro(campos);
+        ByteBuffer bb = ByteBuffer.wrap(cuerpo);
+        try {
+            for (Field f : campos) {
+                byte marca = bb.get();
+                if (marca == VACIO) {
+                    r.datos.add(null);
+                    continue;
+                }
+                if (marca != PRESENTE) {
+                    throw new IllegalStateException("marca inválida");
+                }
+                if (f instanceof IntField) {
+                    r.datos.add(bb.getInt());
+                } else if (f instanceof DecimalField) {
+                    r.datos.add(bb.getDouble());
+                } else if (f instanceof BoolField) {
+                    r.datos.add(bb.get() == 1);
+                } else if (f instanceof DateField) {
+                    int d = bb.get();
+                    int m = bb.get();
+                    int y = bb.getShort();
+                    r.datos.add(LocalDate.of(y, m, d));
+                } else {
+                    int largo = bb.getShort() & 0xFFFF;
+                    byte[] s = new byte[largo];
+                    bb.get(s);
+                    r.datos.add(new String(s, StandardCharsets.UTF_8));
+                }
+            }
+        } catch (BufferUnderflowException | DateTimeException | IllegalStateException e) {
+            throw new IllegalStateException("El registro está dañado y no se pudo leer.");
+        }
+        return r;
+    }
+
+    // ------------------------------------------------------------------ acceso
+
+    public Object get(int i) {
+        return datos.get(i);
+    }
+
+    public int getOffset() {
+        return offset;
+    }
+
+    /** Un texto por campo, listo para mostrar en una tabla (vacío = ""). */
+    public String[] comoTextos() {
+        String[] s = new String[datos.size()];
+        for (int i = 0; i < s.length; i++) {
+            s[i] = formatear(datos.get(i));
+        }
+        return s;
+    }
+
+    private static String formatear(Object v) {
+        if (v == null) {
+            return "";
+        }
+        if (v instanceof Boolean) {
+            return ((Boolean) v) ? "Sí" : "No";
+        }
+        if (v instanceof LocalDate) {
+            LocalDate d = (LocalDate) v;
+            return String.format("%02d/%02d/%04d", d.getDayOfMonth(), d.getMonthValue(), d.getYear());
+        }
+        return String.valueOf(v);
+    }
+
+    // ------------------------------------------------------------------ operaciones
+
+    /**
+     * Introducir: valida unicidad, escribe el bloque (hueco de la avail list o final del archivo)
+     * e inserta la llave en TODOS los índices. Devuelve el offset donde quedó.
+     * @throws IllegalArgumentException llave primaria/única repetida o vacía (mensaje para el usuario)
+     */
+    public int insertar(AvailList av, ArrayList<Indice> indices) throws IOException {
+        for (Indice ix : indices) {
+            Object v = datos.get(ix.campo);
+            if (v == null) {
+                if (ix.primaria) {
+                    throw new IllegalArgumentException("La llave primaria no puede estar vacía.");
+                }
+                continue;
+            }
+            if (ix.unico && ix.buscar(v) != null) {
+                throw new IllegalArgumentException("Ya existe un registro con "
+                        + ix.field.getName() + " = " + formatear(v) + ".");
+            }
+        }
+
+        int off = av.guardarRegistro(aBytes());
+        try {
+            for (Indice ix : indices) {
+                Object v = datos.get(ix.campo);
+                if (v != null) {
+                    ix.arbol.insert(ix.llave(v, off));
+                }
+            }
+        } catch (RuntimeException e) {
+            av.liberar(off); // no dejar un registro huérfano sin índices
+            throw e;
+        }
+        this.offset = off;
+        return off;
+    }
+
+    /** Lee el registro activo que empieza en offset. */
+    public static Registro leer(AvailList av, ArrayList<Field> campos, int offset) throws IOException {
+        Registro r = desdeBytes(campos, av.leerCuerpo(offset));
+        r.offset = offset;
+        return r;
+    }
+
+    /**
+     * Borrar: quita sus llaves de todos los índices y envía su espacio a la avail list
+     * (que lo fusiona con los huecos vecinos). Devuelve el registro borrado.
+     * (Aquí va luego la validación de integridad referencial: no borrar si alguien lo referencia.)
+     */
+    public static Registro eliminar(AvailList av, ArrayList<Field> campos,
+            ArrayList<Indice> indices, int offset) throws IOException {
+        Registro r = leer(av, campos, offset); // valida que sea un registro activo
+        for (Indice ix : indices) {
+            Object v = r.datos.get(ix.campo);
+            if (v != null) {
+                ix.arbol.delete(ix.llave(v, offset));
+            }
+        }
+        av.liberar(offset);
+        return r;
+    }
+
+    // ------------------------------------------------------------------ recorrido secuencial (listar / buscar sin índice)
+
+    public static int primerActivo(AvailList av) throws IOException {
+        return avanzar(av, av.inicioRegistros());
+    }
+
+    public static int siguienteActivo(AvailList av, int offset) throws IOException {
+        return avanzar(av, (long) offset + av.tamanioBloqueEn(offset));
+    }
+
+    private static int avanzar(AvailList av, long pos) throws IOException {
+        long fin = av.longitudArchivo();
+        while (pos < fin) {
+            if (av.esActivo((int) pos)) {
+                return (int) pos;
+            }
+            pos += av.tamanioBloqueEn((int) pos);
+        }
+        return -1; // no hay más
+    }
+
+    /** Opción "Reconstruir índices": vacía los árboles y los rellena leyendo el archivo de datos. */
+    public static void reconstruirIndices(AvailList av, ArrayList<Field> campos,
+            ArrayList<Indice> indices) throws IOException {
+        for (Indice ix : indices) {
+            ix.vaciar();
+        }
+        int off = primerActivo(av);
+        while (off != -1) {
+            Registro r = leer(av, campos, off);
+            for (Indice ix : indices) {
+                Object v = r.datos.get(ix.campo);
+                if (v != null) {
+                    ix.arbol.insert(ix.llave(v, off));
+                }
+            }
+            off = siguienteActivo(av, off);
+        }
+    }
 }

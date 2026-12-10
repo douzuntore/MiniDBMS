@@ -197,6 +197,58 @@ public class AvailList {
     }
 
 
+
+    // ================= lectura de bloques (para Registro) =================
+
+    // offset donde empieza el primer bloque (justo después del encabezado/metadata)
+    public long inicioRegistros() throws IOException {
+        try (RandomAccessFile raf = new RandomAccessFile(archivo, "r")) {
+            return inicioRegistros(raf);
+        }
+    }
+
+    public long longitudArchivo() {
+        return archivo.length();
+    }
+
+    // tamaño total del bloque (activo o hueco) que empieza en offset; sirve para saltar al siguiente bloque
+    public int tamanioBloqueEn(int offset) throws IOException {
+        try (RandomAccessFile raf = new RandomAccessFile(archivo, "r")) {
+            int tam = leerInt(raf, offset);
+            if (tam < TAM_MIN_HUECO || (long) offset + tam > raf.length()) {
+                throw new IOException("El archivo está dañado: bloque inválido en " + offset);
+            }
+            return tam;
+        }
+    }
+
+    public boolean esActivo(int offset) throws IOException {
+        try (RandomAccessFile raf = new RandomAccessFile(archivo, "r")) {
+            return leerByte(raf, offset + 4) == ACTIVO;
+        }
+    }
+
+    // Devuelve los bytes de los campos del registro (sin tamaño, estado ni boundary tag).
+    // Puede traer ceros de relleno al final; los campos se parsean en orden y el relleno se ignora.
+    public byte[] leerCuerpo(int offset) throws IOException {
+        try (RandomAccessFile raf = new RandomAccessFile(archivo, "r")) {
+            if (offset < inicioRegistros(raf) || offset + 9L > raf.length()) {
+                throw new IllegalArgumentException("El offset " + offset + " no está dentro de los registros del archivo");
+            }
+            int tam = leerInt(raf, offset);
+            if (tam < TAM_MIN_HUECO || (long) offset + tam > raf.length()) {
+                throw new IOException("El archivo está dañado: bloque inválido en " + offset);
+            }
+            if (leerByte(raf, offset + 4) != ACTIVO) {
+                throw new IllegalArgumentException("El registro en " + offset + " está eliminado");
+            }
+            byte[] cuerpo = new byte[tam - 9];
+            raf.seek(offset + 5);
+            raf.readFully(cuerpo);
+            return cuerpo;
+        }
+    }
+
     private Hueco reservarEn(RandomAccessFile raf, int necesario) throws IOException {
         Hueco elegido = elegirHueco(raf, necesario);
         if (elegido == null) {

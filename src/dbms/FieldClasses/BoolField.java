@@ -39,9 +39,9 @@ public class BoolField extends Field {
         bb.put(dft_data);
         
         total_size += bb.capacity();
-        ByteBuffer size_bb = ByteBuffer.allocate(4).putInt(total_size);
         
         ByteBuffer gen_data_bb = getGeneralData();
+        ByteBuffer size_bb = ByteBuffer.allocate(4).putInt(total_size);
         
         return new ByteBuffer[]{
                 size_bb.rewind(),

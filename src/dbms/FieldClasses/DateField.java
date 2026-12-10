@@ -32,8 +32,8 @@ public class DateField extends Field {
         if (month < 1 || month > 12) {
             throw new IllegalArgumentException("Mes fuera de rango");
         }
-        if (month <= 0 || month > Short.MAX_VALUE - Short.MIN_VALUE) {
-            throw new IllegalArgumentException("Mes fuera de rango");
+        if (year <= 0 || year > Short.MAX_VALUE - Short.MIN_VALUE) {
+            throw new IllegalArgumentException("anio fuera de rango");
         }
         
         this.day = day;
