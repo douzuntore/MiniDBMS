@@ -342,8 +342,7 @@ public class Registro {
      * (que lo fusiona con los huecos vecinos). Devuelve el registro borrado.
      * (Aquí va luego la validación de integridad referencial: no borrar si alguien lo referencia.)
      */
-    public static Registro eliminar(AvailList av, ArrayList<Field> campos,
-            ArrayList<Indice> indices, int offset) throws IOException {
+    public static Registro eliminar(AvailList av, ArrayList<Field> campos, ArrayList<Indice> indices, int offset) throws IOException {
         Registro r = leer(av, campos, offset); // valida que sea un registro activo
         for (Indice ix : indices) {
             Object v = r.datos.get(ix.campo);

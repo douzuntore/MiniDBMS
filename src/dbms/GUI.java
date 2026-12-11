@@ -40,7 +40,7 @@ public class GUI extends javax.swing.JFrame {
     private boolean llaveCambiada = false;
 
     // ---- registros / avail list / índices
-    private static final int PAGINA = 50;              // registros por página (nunca más en memoria)
+    private static final int PAGINA = 10;              // registros por página (nunca más en memoria)
     private static final int LIMITE_BUSQUEDA = 500;    // máximo de filas que muestra una búsqueda
     private AvailList avail;
     private final ArrayList<Indice> indices = new ArrayList<>();   // indices.get(0) = llave primaria (campo 0)
@@ -50,7 +50,7 @@ public class GUI extends javax.swing.JFrame {
     private int paginaActual = 0;
     private int proximoInicio = -1;
     private final javax.swing.JLabel lblPagina = new javax.swing.JLabel(" ");
-
+    private int registrosActivos=0;
     /**
      * Creates new form GUI
      */
@@ -1673,8 +1673,8 @@ public class GUI extends javax.swing.JFrame {
                     aviso("El archivo no tiene llave primaria");
                     return;
                 }
-                Registro r = new Registro(campos, valores, pk.campo);       // valida tipos, longitudes y obligatorios
-                int offset = r.insertar(avail, indices);          // hueco de la avail list o final del archivo
+                Registro r = new Registro(campos, valores, pk.campo);// valida tipos, longitudes y obligatorios
+                int offset = r.insertar(avail, indices); // hueco de la avail list o final del archivo
                 
                 indicesSucios = true;
                 listarDesdeInicio();

@@ -354,6 +354,18 @@ public class AvailList {
         escribirInt(raf, offset + 5, NULO);
         escribirInt(raf, offset + 9, NULO);
         escribirInt(raf, offset + tam - 4, tam);
+        
+        //incrementar cantidad de registros eliminados, decrementar cantidad de registros activos
+        FileChannel fc = raf.getChannel();
+        ByteBuffer bb = ByteBuffer.allocate(8);
+        fc.read(bb, 19);
+        int active_recs = bb.position(0).getInt() - 1;
+        int deleted_recs = bb.getInt() + 1;
+        bb.rewind();
+        bb.putInt(active_recs);
+        bb.putInt(deleted_recs);
+        fc.write(bb.flip(), 19);
+        //
     }
 
     // Arma el bloque completo en memoria y lo escribe de una sola vez.
@@ -377,7 +389,7 @@ public class AvailList {
         FileChannel fc = raf.getChannel();
         ByteBuffer bb = ByteBuffer.allocate(4);
         fc.read(bb, 19);
-        int active_recs = bb.getInt() + 1;
+        int active_recs = bb.position(0).getInt() + 1;
         bb.rewind();
         bb.putInt(active_recs);
         fc.write(bb.flip(), 19);
