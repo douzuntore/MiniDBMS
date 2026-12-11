@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.util.ArrayList;
 
 public class AvailList {
@@ -371,6 +372,17 @@ public class AvailList {
 
         raf.seek(offset);
         raf.write(bloque.array());
+        
+        // incrementar cantidad de registros activos en el encabezado
+        FileChannel fc = raf.getChannel();
+        ByteBuffer bb = ByteBuffer.allocate(4);
+        fc.read(bb, 19);
+        int active_recs = bb.getInt() + 1;
+        bb.rewind();
+        bb.putInt(active_recs);
+        fc.write(bb.flip(), 19);
+        //
+        
     }
 
     // los registros empiezan donde termina el encabezado, y ese dato se guardó en el byte 6

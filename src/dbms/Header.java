@@ -17,12 +17,14 @@ public class Header {
     Estructura de header [elemento(b)]:
     tamaño(2) -> nombre_de_archivo(variable) -> versión(2) -> cabeza_avail_list(4)
     */
-    private static final int FIXED_SIZE = 22;
+    private static final int FIXED_SIZE = 30;
     public static final byte[] SIGNATURE = {18, 84, -47, 21};
-    public static final short VERSION = 12;
+    public static final short VERSION = 13;
     
     private byte av_policy = 0;
     private int av_head = -1;
+    private int active_recs = 0;
+    private int deleted_recs = 0;
     private short f_name_size;
     private String file_name;
     
@@ -44,8 +46,11 @@ public class Header {
         
         bb.put(av_policy);
         bb.putInt(av_head);
-        bb.putShort(f_name_size);
         
+        bb.putInt(active_recs);
+        bb.putInt(deleted_recs);
+        
+        bb.putShort(f_name_size);
         bb.put(file_name.getBytes(StandardCharsets.UTF_8));
         
         bb.put((byte)(-128));

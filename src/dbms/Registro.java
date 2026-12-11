@@ -153,20 +153,20 @@ public class Registro {
     }
 
     private static Object valorPorDefecto(Field f) {
-        if (f instanceof IntField) {
-            return ((IntField) f).getDft_data();
+        if (f instanceof IntField int_f) {
+            return int_f.getDft_data();
         }
-        if (f instanceof DecimalField) {
-            return ((DecimalField) f).getDft_data();
+        if (f instanceof DecimalField dec_f) {
+            return dec_f.getDft_data();
         }
-        if (f instanceof BoolField) {
-            return ((BoolField) f).getDft_data() == 1;
+        if (f instanceof BoolField bool_f) {
+            return bool_f.getDft_data() == 1;
         }
-        if (f instanceof TextField) {
-            return ((TextField) f).getDft_data();
+        if (f instanceof TextField txt_f) {
+            return txt_f.getDft_data();
         }
-        DateField df = (DateField) f;
-        return LocalDate.of(df.getYear() - Short.MIN_VALUE, df.getMonth(), df.getDay());
+        DateField date_f = (DateField) f;
+        return LocalDate.of(date_f.getYear() - Short.MIN_VALUE, date_f.getMonth(), date_f.getDay());
     }
 
     // ------------------------------------------------------------------ bytes

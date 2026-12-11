@@ -31,7 +31,7 @@ public class GUI extends javax.swing.JFrame {
     
     private static File archivo_actual;
     private final ArrayList<Field> campos = new ArrayList<>();
-    private final DefaultListModel<String> modeloCampos = new DefaultListModel<>();
+    private final DefaultListModel<String> modelo_campos = new DefaultListModel<>();
     private static final String[] TIPOS = {"Entero", "Texto", "Fecha", "Decimal", "Booleano"};
     private Field campoResultado;
     private String nombrePendiente;
@@ -64,7 +64,7 @@ public class GUI extends javax.swing.JFrame {
         configurarPaginacion();
         
         archivo_actual = null;
-        Lista_Campos.setModel(modeloCampos);
+        Lista_Campos.setModel(modelo_campos);
         configurarSpinners();
         ocultarPaneles();
         actualizarBotones();
@@ -1675,6 +1675,7 @@ public class GUI extends javax.swing.JFrame {
                 }
                 Registro r = new Registro(campos, valores, pk.campo);       // valida tipos, longitudes y obligatorios
                 int offset = r.insertar(avail, indices);          // hueco de la avail list o final del archivo
+                
                 indicesSucios = true;
                 listarDesdeInicio();
                 JOptionPane.showMessageDialog(this, "Registro guardado (offset " + offset + ").");
@@ -1900,9 +1901,9 @@ public class GUI extends javax.swing.JFrame {
     }
     
     private void actualizarLista() {
-        modeloCampos.clear();
+        modelo_campos.clear();
         for (int i = 0; i < campos.size(); i++) {
-            modeloCampos.addElement((i == 0 ? "[PK] " : "") + describir(campos.get(i)));
+            modelo_campos.addElement((i == 0 ? "[PK] " : "") + describir(campos.get(i)));
         }
         jLabel8.setText(campos.isEmpty() ? "" : describir(campos.get(0)));
     }
