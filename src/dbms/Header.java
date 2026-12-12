@@ -13,24 +13,21 @@ import java.nio.charset.StandardCharsets;
  */
 public class Header {
     
-    /*
-    Estructura de header [elemento(b)]:
-    tamaño(2) -> nombre_de_archivo(variable) -> versión(2) -> cabeza_avail_list(4)
-    */
     private static final int FIXED_SIZE = 30;
     public static final byte[] SIGNATURE = {18, 84, -47, 21};
-    public static final short VERSION = 13;
+    public static final short VERSION = 14;
     
-    private byte av_policy = 0;
+    private byte av_policy;
     private int av_head = -1;
     private int active_recs = 0;
     private int deleted_recs = 0;
     private short f_name_size;
     private String file_name;
     
-    public Header(String file_name) {
+    public Header(String file_name, int av_policy) {
         this.file_name = file_name;
         this.f_name_size += (short)(this.file_name.getBytes(StandardCharsets.UTF_8).length + Short.MIN_VALUE);
+        this.av_policy = (byte)(av_policy);
     }
     
     public ByteBuffer wrap() {
@@ -38,10 +35,12 @@ public class Header {
         int header_size = FIXED_SIZE + (f_name_size - Short.MIN_VALUE);
         ByteBuffer bb = ByteBuffer.allocate(header_size);
         
-        //escritura de firma
+        // escritura de firma
         bb.put(SIGNATURE);
+        
         bb.putShort(VERSION);
         
+        // longitud del encabezado
         bb.putLong(0);
         
         bb.put(av_policy);

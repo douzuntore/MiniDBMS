@@ -196,8 +196,24 @@ public class AvailList {
             raf.writeByte(politica);
         }
     }
-
-
+    
+    public int getCantidadRegistros() throws IOException {
+        try (RandomAccessFile raf = new RandomAccessFile(archivo, "rw")) {
+            FileChannel fc = raf.getChannel();
+            ByteBuffer bb = ByteBuffer.allocate(4);
+            fc.read(bb, 19);
+            return bb.position(0).getInt();
+        }
+    }
+    
+    public int getCantidadEliminados() throws IOException {
+        try (RandomAccessFile raf = new RandomAccessFile(archivo, "rw")) {
+            FileChannel fc = raf.getChannel();
+            ByteBuffer bb = ByteBuffer.allocate(4);
+            fc.read(bb, 23);
+            return bb.position(0).getInt();
+        }
+    }
 
     // ================= lectura de bloques (para Registro) =================
 
@@ -424,4 +440,5 @@ public class AvailList {
         raf.seek(posicion);
         raf.writeInt(valor);
     }
+    
 }

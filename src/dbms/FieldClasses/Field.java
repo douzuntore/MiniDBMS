@@ -14,10 +14,12 @@ import java.nio.charset.StandardCharsets;
 public abstract class Field {
     
     // datos que NO serán escritos en encabezado !!
-    private static final byte FIXED_SIZE = 54;
+    private static final byte FIXED_SIZE = 55;
+    public static final byte FILE_NAME_OFFSET = 27;
     
     // datos escritos en encabezado !!
     protected byte indexable;
+    protected byte foraneous;
     protected byte opt;
     protected byte has_dft;
     protected int total_size = 0;
@@ -36,9 +38,29 @@ public abstract class Field {
             throw new IllegalArgumentException("Nombre muy grande");
         }
         
+        this.indexable = (byte)(indexable ? 1 : 0);
+        
+        this.foraneous = 0;
+        
         this.opt = (byte)(opt ? 1 : 0);
         
+        this.name = name;
+        
+    }
+    
+    public Field(String name, boolean opt, boolean indexable, boolean foraneous) throws IllegalArgumentException {
+        
+        this.name_size = (byte)(name.getBytes(StandardCharsets.UTF_8).length + Byte.MIN_VALUE);
+        
+        if (name_size - Byte.MIN_VALUE > 50) {
+            throw new IllegalArgumentException("Nombre muy grande");
+        }
+        
         this.indexable = (byte)(indexable ? 1 : 0);
+        
+        this.foraneous = (byte)(foraneous ? 1 : 0);
+        
+        this.opt = (byte)(opt ? 1 : 0);
         
         this.name = name;
         

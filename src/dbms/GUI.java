@@ -1036,14 +1036,20 @@ public class GUI extends javax.swing.JFrame {
             index_f.delete();
             borrarArchivosDeArbol(f.getParentFile(), file_name);
             
-            Field[] llave_primaria = {new IntField("llave_primaria", false, true, 0)};
+            int av_policy; do
+            {
+                av_policy = elegirPoliticaAvail();
+            }
+            while (av_policy == JOptionPane.CLOSED_OPTION);
+            
+            Field[] llave_primaria = {new IntField("campo", false, true, 0)};
             try {
                 //creacion de archivo
                 f.createNewFile();
                 index_f.createNewFile();
                 
                 // escritura de encabezado + llave primaria
-                Functions.writeHeader(f, new Header(file_name));
+                Functions.writeHeader(f, new Header(file_name, av_policy));
                 
                 // escritura de encabezado de indice
                 Functions.writeIndexHeader(index_f, new IndexHeader(file_name, llave_primaria[0], true));
@@ -1062,6 +1068,20 @@ public class GUI extends javax.swing.JFrame {
         
     }//GEN-LAST:event_jmiCrearActionPerformed
 
+    private int elegirPoliticaAvail() {
+        String[] opciones = {"first-fit", "best-fit", "worst-fit"};
+        return JOptionPane.showOptionDialog(this, 
+                """
+                    Elige la pol\u00edtica del avail list:
+                """,
+                "Política de Avail List",
+                JOptionPane.DEFAULT_OPTION,
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                opciones,
+                opciones[0]);   // First-Fit queda seleccionado por defecto
+    }
+    
     private void JMICerrarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_JMICerrarActionPerformed
         
         if (archivo_actual == null) {
@@ -1487,11 +1507,7 @@ public class GUI extends javax.swing.JFrame {
     }
 
     private int contarActivos() throws IOException {
-        int n = 0;
-        for (int off = Registro.primerActivo(avail); off != -1; off = Registro.siguienteActivo(avail, off)) {
-            n++;
-        }
-        return n;
+        return avail.getCantidadRegistros();
     }
 
     private void guardarIndices() throws IOException {
@@ -1880,6 +1896,7 @@ public class GUI extends javax.swing.JFrame {
             archivoInvalido("No se pudieron preparar los índices del archivo: " + ex.getMessage());
             return;
         }
+       
 
         txtArchivoActual.setText(archivo_actual.getName());
         actualizarLista();
