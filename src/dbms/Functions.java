@@ -82,7 +82,7 @@ public class Functions {
             FileChannel fc = raf.getChannel();
             
             // ir sobre el header
-            int position = 19;
+            int position = Field.FILE_NAME_OFFSET;
             ByteBuffer bb = ByteBuffer.allocate(Short.BYTES);
             fc.read(bb, position);
             bb.rewind();
@@ -125,7 +125,7 @@ public class Functions {
             FileChannel fc = raf.getChannel();
             
             // ir sobre el header
-            long position = 19;
+            long position = Field.FILE_NAME_OFFSET;
             ByteBuffer bb = ByteBuffer.allocate(Short.BYTES);
             fc.read(bb, position);
             bb.rewind();

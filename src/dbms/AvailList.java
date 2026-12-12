@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.util.ArrayList;
 
 public class AvailList {
@@ -195,8 +196,24 @@ public class AvailList {
             raf.writeByte(politica);
         }
     }
-
-
+    
+    public int getCantidadRegistros() throws IOException {
+        try (RandomAccessFile raf = new RandomAccessFile(archivo, "rw")) {
+            FileChannel fc = raf.getChannel();
+            ByteBuffer bb = ByteBuffer.allocate(4);
+            fc.read(bb, 19);
+            return bb.position(0).getInt();
+        }
+    }
+    
+    public int getCantidadEliminados() throws IOException {
+        try (RandomAccessFile raf = new RandomAccessFile(archivo, "rw")) {
+            FileChannel fc = raf.getChannel();
+            ByteBuffer bb = ByteBuffer.allocate(4);
+            fc.read(bb, 23);
+            return bb.position(0).getInt();
+        }
+    }
 
     // ================= lectura de bloques (para Registro) =================
 
@@ -353,6 +370,18 @@ public class AvailList {
         escribirInt(raf, offset + 5, NULO);
         escribirInt(raf, offset + 9, NULO);
         escribirInt(raf, offset + tam - 4, tam);
+        
+        //incrementar cantidad de registros eliminados, decrementar cantidad de registros activos
+        FileChannel fc = raf.getChannel();
+        ByteBuffer bb = ByteBuffer.allocate(8);
+        fc.read(bb, 19);
+        int active_recs = bb.position(0).getInt() - 1;
+        int deleted_recs = bb.getInt() + 1;
+        bb.rewind();
+        bb.putInt(active_recs);
+        bb.putInt(deleted_recs);
+        fc.write(bb.flip(), 19);
+        //
     }
 
     // Arma el bloque completo en memoria y lo escribe de una sola vez.
@@ -371,6 +400,17 @@ public class AvailList {
 
         raf.seek(offset);
         raf.write(bloque.array());
+        
+        // incrementar cantidad de registros activos en el encabezado
+        FileChannel fc = raf.getChannel();
+        ByteBuffer bb = ByteBuffer.allocate(4);
+        fc.read(bb, 19);
+        int active_recs = bb.position(0).getInt() + 1;
+        bb.rewind();
+        bb.putInt(active_recs);
+        fc.write(bb.flip(), 19);
+        //
+        
     }
 
     // los registros empiezan donde termina el encabezado, y ese dato se guardó en el byte 6
@@ -400,4 +440,5 @@ public class AvailList {
         raf.seek(posicion);
         raf.writeInt(valor);
     }
+    
 }

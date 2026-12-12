@@ -35,7 +35,7 @@ public class BTree {
     //<editor-fold defaultstate="collapsed" desc="BNode class">
     class BNode {
 
-        ArrayList<Key> keys = new ArrayList<Key>();
+        ArrayList<Key> keys = new ArrayList<>();
         ArrayList<BNode> children;
         int t;
 

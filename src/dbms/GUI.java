@@ -31,7 +31,7 @@ public class GUI extends javax.swing.JFrame {
     
     private static File archivo_actual;
     private final ArrayList<Field> campos = new ArrayList<>();
-    private final DefaultListModel<String> modeloCampos = new DefaultListModel<>();
+    private final DefaultListModel<String> modelo_campos = new DefaultListModel<>();
     private static final String[] TIPOS = {"Entero", "Texto", "Fecha", "Decimal", "Booleano"};
     private Field campoResultado;
     private String nombrePendiente;
@@ -40,7 +40,7 @@ public class GUI extends javax.swing.JFrame {
     private boolean llaveCambiada = false;
 
     // ---- registros / avail list / índices
-    private static final int PAGINA = 50;              // registros por página (nunca más en memoria)
+    private static final int PAGINA = 10;              // registros por página (nunca más en memoria)
     private static final int LIMITE_BUSQUEDA = 500;    // máximo de filas que muestra una búsqueda
     private AvailList avail;
     private final ArrayList<Indice> indices = new ArrayList<>();   // indices.get(0) = llave primaria (campo 0)
@@ -50,7 +50,7 @@ public class GUI extends javax.swing.JFrame {
     private int paginaActual = 0;
     private int proximoInicio = -1;
     private final javax.swing.JLabel lblPagina = new javax.swing.JLabel(" ");
-
+    private int registrosActivos=0;
     /**
      * Creates new form GUI
      */
@@ -64,7 +64,7 @@ public class GUI extends javax.swing.JFrame {
         configurarPaginacion();
         
         archivo_actual = null;
-        Lista_Campos.setModel(modeloCampos);
+        Lista_Campos.setModel(modelo_campos);
         configurarSpinners();
         ocultarPaneles();
         actualizarBotones();
@@ -1036,14 +1036,20 @@ public class GUI extends javax.swing.JFrame {
             index_f.delete();
             borrarArchivosDeArbol(f.getParentFile(), file_name);
             
-            Field[] llave_primaria = {new IntField("llave_primaria", false, true, 0)};
+            int av_policy; do
+            {
+                av_policy = elegirPoliticaAvail();
+            }
+            while (av_policy == JOptionPane.CLOSED_OPTION);
+            
+            Field[] llave_primaria = {new IntField("campo", false, true, 0)};
             try {
                 //creacion de archivo
                 f.createNewFile();
                 index_f.createNewFile();
                 
                 // escritura de encabezado + llave primaria
-                Functions.writeHeader(f, new Header(file_name));
+                Functions.writeHeader(f, new Header(file_name, av_policy));
                 
                 // escritura de encabezado de indice
                 Functions.writeIndexHeader(index_f, new IndexHeader(file_name, llave_primaria[0], true));
@@ -1062,6 +1068,20 @@ public class GUI extends javax.swing.JFrame {
         
     }//GEN-LAST:event_jmiCrearActionPerformed
 
+    private int elegirPoliticaAvail() {
+        String[] opciones = {"first-fit", "best-fit", "worst-fit"};
+        return JOptionPane.showOptionDialog(this, 
+                """
+                    Elige la pol\u00edtica del avail list:
+                """,
+                "Política de Avail List",
+                JOptionPane.DEFAULT_OPTION,
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                opciones,
+                opciones[0]);   // First-Fit queda seleccionado por defecto
+    }
+    
     private void JMICerrarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_JMICerrarActionPerformed
         
         if (archivo_actual == null) {
@@ -1487,11 +1507,7 @@ public class GUI extends javax.swing.JFrame {
     }
 
     private int contarActivos() throws IOException {
-        int n = 0;
-        for (int off = Registro.primerActivo(avail); off != -1; off = Registro.siguienteActivo(avail, off)) {
-            n++;
-        }
-        return n;
+        return avail.getCantidadRegistros();
     }
 
     private void guardarIndices() throws IOException {
@@ -1673,8 +1689,9 @@ public class GUI extends javax.swing.JFrame {
                     aviso("El archivo no tiene llave primaria");
                     return;
                 }
-                Registro r = new Registro(campos, valores, pk.campo);       // valida tipos, longitudes y obligatorios
-                int offset = r.insertar(avail, indices);          // hueco de la avail list o final del archivo
+                Registro r = new Registro(campos, valores, pk.campo);// valida tipos, longitudes y obligatorios
+                int offset = r.insertar(avail, indices); // hueco de la avail list o final del archivo
+                
                 indicesSucios = true;
                 listarDesdeInicio();
                 JOptionPane.showMessageDialog(this, "Registro guardado (offset " + offset + ").");
@@ -1879,6 +1896,7 @@ public class GUI extends javax.swing.JFrame {
             archivoInvalido("No se pudieron preparar los índices del archivo: " + ex.getMessage());
             return;
         }
+       
 
         txtArchivoActual.setText(archivo_actual.getName());
         actualizarLista();
@@ -1900,9 +1918,9 @@ public class GUI extends javax.swing.JFrame {
     }
     
     private void actualizarLista() {
-        modeloCampos.clear();
+        modelo_campos.clear();
         for (int i = 0; i < campos.size(); i++) {
-            modeloCampos.addElement((i == 0 ? "[PK] " : "") + describir(campos.get(i)));
+            modelo_campos.addElement((i == 0 ? "[PK] " : "") + describir(campos.get(i)));
         }
         jLabel8.setText(campos.isEmpty() ? "" : describir(campos.get(0)));
     }
