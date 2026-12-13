@@ -150,6 +150,9 @@ public class GUI extends javax.swing.JFrame {
         jPanel2 = new javax.swing.JPanel();
         btnEliminarCampo = new javax.swing.JButton();
         jLabel24 = new javax.swing.JLabel();
+        jPanel3 = new javax.swing.JPanel();
+        btnDefinirForanea = new javax.swing.JButton();
+        btnQuitarForanea = new javax.swing.JButton();
         jLabel4 = new javax.swing.JLabel();
         jLabel7 = new javax.swing.JLabel();
         jLabel8 = new javax.swing.JLabel();
@@ -754,6 +757,35 @@ public class GUI extends javax.swing.JFrame {
 
         jtpCampos.addTab("Eliminar", jPanel2);
 
+        btnDefinirForanea.setText("Definir llave foránea");
+        btnDefinirForanea.addActionListener(this::btnDefinirForaneaActionPerformed);
+
+        btnQuitarForanea.setText("Quitar llave foránea");
+        btnQuitarForanea.addActionListener(this::btnQuitarForaneaActionPerformed);
+
+        javax.swing.GroupLayout jPanel3Layout = new javax.swing.GroupLayout(jPanel3);
+        jPanel3.setLayout(jPanel3Layout);
+        jPanel3Layout.setHorizontalGroup(
+            jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(jPanel3Layout.createSequentialGroup()
+                .addGap(252, 252, 252)
+                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(btnQuitarForanea)
+                    .addComponent(btnDefinirForanea))
+                .addContainerGap(254, Short.MAX_VALUE))
+        );
+        jPanel3Layout.setVerticalGroup(
+            jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(jPanel3Layout.createSequentialGroup()
+                .addGap(138, 138, 138)
+                .addComponent(btnDefinirForanea)
+                .addGap(65, 65, 65)
+                .addComponent(btnQuitarForanea)
+                .addContainerGap(223, Short.MAX_VALUE))
+        );
+
+        jtpCampos.addTab("Llaves foráneas", jPanel3);
+
         jLabel4.setFont(new java.awt.Font("Arial Black", 1, 36)); // NOI18N
         jLabel4.setText("Menu Campos");
 
@@ -855,7 +887,7 @@ public class GUI extends javax.swing.JFrame {
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addComponent(btnCargarRegistros, javax.swing.GroupLayout.PREFERRED_SIZE, 200, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(jpRegistrosLayout.createSequentialGroup()
-                        .addGap(0, 12, Short.MAX_VALUE)
+                        .addGap(0, 93, Short.MAX_VALUE)
                         .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
                             .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 876, javax.swing.GroupLayout.PREFERRED_SIZE)
                             .addGroup(jpRegistrosLayout.createSequentialGroup()
@@ -884,7 +916,7 @@ public class GUI extends javax.swing.JFrame {
                     .addGroup(jpRegistrosLayout.createSequentialGroup()
                         .addGap(27, 27, 27)
                         .addComponent(btnCargarRegistros, javax.swing.GroupLayout.PREFERRED_SIZE, 50, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 45, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 53, Short.MAX_VALUE)
                 .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jpRegistrosLayout.createSequentialGroup()
                         .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
@@ -1286,6 +1318,16 @@ public class GUI extends javax.swing.JFrame {
             aviso("La llave primaria no se puede borrar porque identifica cada registro.\nSi querés borrar este campo, primero pasá la llave primaria a otro con \"Hacer llave primaria\".");
             return;
         }
+        try {
+            String motivo = LlavesForaneas.motivoNoBorrarCampo(archivo_actual, campos.get(i).getName());
+            if (motivo != null) {
+                aviso(motivo);
+                return;
+            }
+        } catch (IOException ex) {
+            aviso("No se pudieron comprobar las llaves foráneas: " + ex.getMessage());
+            return;
+        }
         if (JOptionPane.showConfirmDialog(this, "¿Borrar el campo " + campos.get(i).getName() + "?",
                 "Confirmar", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
             return;
@@ -1356,6 +1398,7 @@ public class GUI extends javax.swing.JFrame {
     }//GEN-LAST:event_Btn_Sin_DefectoActionPerformed
 
     private void btnCambiarLlaveActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCambiarLlaveActionPerformed
+        
         if (bloqueadoPorRegistros()) {
             return;
         }
@@ -1367,6 +1410,16 @@ public class GUI extends javax.swing.JFrame {
         }
         if (i == 0) {
             aviso("\"" + campos.get(0).getName() + "\" ya es la llave primaria.");
+            return;
+        }
+        try {
+            String motivo = LlavesForaneas.motivoNoCambiarLlave(archivo_actual);
+            if (motivo != null) {
+                aviso(motivo);
+                return;
+            }
+        } catch (IOException ex) {
+            aviso("No se pudieron comprobar las llaves foráneas: " + ex.getMessage());
             return;
         }
         Field nueva = campos.get(i);
@@ -1399,6 +1452,62 @@ public class GUI extends javax.swing.JFrame {
         btnIntroducirRegistro.setSelected(false);
         introducirRegistro();
     }//GEN-LAST:event_btnIntroducirRegistroActionPerformed
+
+    private void btnDefinirForaneaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnDefinirForaneaActionPerformed
+        // TODO add your handling code here:
+        int i = Lista_Campos.getSelectedIndex();
+        if (archivo_actual == null || i < 0) {
+            aviso("Seleccioná en la lista el campo que va a ser llave foránea.");
+            return;
+        }
+        File[] dats = archivo_actual.getAbsoluteFile().getParentFile().listFiles((d, n) -> n.endsWith(".dat"));
+        if (dats == null || dats.length == 0) {
+            aviso("No hay otros archivos en esta carpeta.");
+            return;
+        }
+        String[] nombres = new String[dats.length];
+        for (int k = 0; k < dats.length; k++) {
+            nombres[k] = dats[k].getName().replace(".dat", "");
+        }
+        String elegido = (String) JOptionPane.showInputDialog(this, "¿A qué archivo apunta \"" + campos.get(i).getName() + "\"?",
+                "Llave foránea", JOptionPane.QUESTION_MESSAGE, null, nombres, nombres[0]);
+        if (elegido == null) {
+            return;
+        }
+        try {
+            LlavesForaneas.definir(archivo_actual, campos, campos.get(i).getName(), elegido);
+            actualizarLista();
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            aviso(ex.getMessage());
+        } catch (IOException ex) {
+            aviso("No se pudo guardar la llave foránea: " + ex.getMessage());
+        }
+    }//GEN-LAST:event_btnDefinirForaneaActionPerformed
+
+    private void btnQuitarForaneaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnQuitarForaneaActionPerformed
+        // TODO add your handling code here:
+        // Tomo el campo que está seleccionado en la lista de la izquierda.
+        int i = Lista_Campos.getSelectedIndex();
+
+        // Sin archivo abierto o sin campo elegido no hay nada que quitar.
+        if (archivo_actual == null || i < 0) {
+            aviso("Seleccioná en la lista el campo al que querés quitarle la llave foránea.");
+            return;
+        }
+
+        try {
+            // Borra la declaración de ese campo del archivo .fk.
+            // Si el campo no era llave foránea, tira un error con el motivo.
+            LlavesForaneas.quitar(archivo_actual, campos.get(i).getName());
+
+            // Vuelvo a dibujar la lista para que desaparezca la flecha "→ Vuelos.VueloID".
+            actualizarLista();
+        } catch (IllegalArgumentException ex) {
+            aviso(ex.getMessage());
+        } catch (IOException ex) {
+            aviso("No se pudo quitar la llave foránea: " + ex.getMessage());
+        }
+    }//GEN-LAST:event_btnQuitarForaneaActionPerformed
 
     /**
      * @param args the command line arguments
@@ -1690,6 +1799,7 @@ public class GUI extends javax.swing.JFrame {
                     return;
                 }
                 Registro r = new Registro(campos, valores, pk.campo);// valida tipos, longitudes y obligatorios
+                LlavesForaneas.validarRegistro(archivo_actual, campos, r);
                 int offset = r.insertar(avail, indices); // hueco de la avail list o final del archivo
                 
                 indicesSucios = true;
@@ -1729,6 +1839,8 @@ public class GUI extends javax.swing.JFrame {
                 aviso("No existe ningún registro con " + campos.get(0).getName() + " = " + txt.trim() + ".");
                 return;
             }
+            Registro actual = Registro.leer(avail, campos, k.getOffset());
+            LlavesForaneas.validarBorrado(archivo_actual, campos, actual);
             if (JOptionPane.showConfirmDialog(this, "¿Borrar el registro con " + campos.get(0).getName() + " = "
                     + txt.trim() + "?", "Confirmar", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
                 return;
@@ -2116,10 +2228,12 @@ public class GUI extends javax.swing.JFrame {
     private javax.swing.JButton btnCambiarLlave;
     private javax.swing.JToggleButton btnCampos;
     private javax.swing.JToggleButton btnCargarRegistros;
+    private javax.swing.JButton btnDefinirForanea;
     private javax.swing.JButton btnEliminarCampo;
     private javax.swing.JToggleButton btnIntroducirRegistro;
     private javax.swing.JButton btnModificarCampo;
     private javax.swing.JToggleButton btnModificarRegistro;
+    private javax.swing.JButton btnQuitarForanea;
     private javax.swing.JToggleButton btnRegistros;
     private javax.swing.JToggleButton btnVerCruce;
     private javax.swing.JComboBox<String> cbxModificarTipoCampo;
@@ -2158,6 +2272,7 @@ public class GUI extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel9;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel2;
+    private javax.swing.JPanel jPanel3;
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JScrollPane jScrollPane2;
     private javax.swing.JMenuItem jmiAbrir;
