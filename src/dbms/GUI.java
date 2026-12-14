@@ -1540,6 +1540,14 @@ public class GUI extends javax.swing.JFrame {
         }
     }//GEN-LAST:event_btnQuitarForaneaActionPerformed
 
+    private void chkCrearIndexableActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_chkCrearIndexableActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_chkCrearIndexableActionPerformed
+
+    private void chkModificarIndexableActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_chkModificarIndexableActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_chkModificarIndexableActionPerformed
+
     /**
      * @param args the command line arguments
      */
