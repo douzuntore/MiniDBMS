@@ -56,11 +56,11 @@ public class AvailList {
     // un hueco "visto desde afuera": dónde empieza y cuánto mide (con todo y sus bytes de control)
     public static class Hueco {
         public final int offset;
-        public final int tamanio;
+        public final int size;
 
         public Hueco(int offset, int tamanio) {
             this.offset = offset;
-            this.tamanio = tamanio;
+            this.size = tamanio;
         }
     }
 
@@ -86,7 +86,7 @@ public class AvailList {
             if (hueco != null) {
                 // había un hueco donde cabe
                 offset = hueco.offset;
-                tamReal = hueco.tamanio;
+                tamReal = hueco.size;
             } else {
                 // no hay hueco que sirva, entonces escribo al final del archivo
                 offset = (int) raf.length();
@@ -176,7 +176,7 @@ public class AvailList {
     public long bytesLibres() throws IOException {
         long total = 0;
         for (Hueco h : listarHuecos()) {
-            total += h.tamanio;
+            total += h.size;
         }
         return total;
     }
@@ -275,7 +275,7 @@ public class AvailList {
         // lo saco de la lista porque ya no va a ser hueco (o va a ser uno más chico, nuevo)
         quitarDeLista(raf, elegido.offset);
 
-        int sobrante = elegido.tamanio - necesario;
+        int sobrante = elegido.size - necesario;
         if (sobrante >= TAM_MIN_HUECO) {
             // sobra suficiente, el registro se queda con el principio y lo que queda
             // al final sigue siendo un hueco, pero nuevo y más chiquito
@@ -287,7 +287,7 @@ public class AvailList {
 
         // sobra muy poquito (menos de 17): no alcanza para un hueco, así que ese sobrante
         // se queda adentro del registro como relleno y el registro ocupa todo el hueco
-        return new Hueco(elegido.offset, elegido.tamanio);
+        return new Hueco(elegido.offset, elegido.size);
     }
 
     // Recorro la lista y me quedo con el hueco que pida la política.
@@ -309,12 +309,12 @@ public class AvailList {
             if (tam >= necesario) {
                 if (politica == PEOR_AJUSTE) {
                     // peor ajuste: me quedo con el más grande de todos
-                    if (elegido == null || tam > elegido.tamanio) {
+                    if (elegido == null || tam > elegido.size) {
                         elegido = new Hueco(actual, tam);
                     }
                 } else if (politica == MEJOR_AJUSTE) {
                     // mejor ajuste: el más chico donde todavía cabe
-                    if (elegido == null || tam < elegido.tamanio) {
+                    if (elegido == null || tam < elegido.size) {
                         elegido = new Hueco(actual, tam);
                     }
                 } else {

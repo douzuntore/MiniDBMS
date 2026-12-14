@@ -4,9 +4,9 @@
  */
 package dbms;
 
-import dbms.Arbol.BTree;
 import dbms.Arbol.Key;
 import dbms.FieldClasses.*;
+import java.awt.BorderLayout;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
@@ -17,9 +17,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.JTable;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.table.DefaultTableModel;
 
@@ -51,6 +56,10 @@ public class GUI extends javax.swing.JFrame {
     private int proximoInicio = -1;
     private final javax.swing.JLabel lblPagina = new javax.swing.JLabel(" ");
     private int registrosActivos=0;
+
+    // ---- vistas del árbol B y de la avail list (ventanas aparte para verlas mientras se trabaja con registros)
+    private JDialog ventanaAvail;
+    private VistaAvail vistaAvail;
     /**
      * Creates new form GUI
      */
@@ -62,7 +71,8 @@ public class GUI extends javax.swing.JFrame {
         
         btnBorrarRegsitro.addActionListener(this::btnBorrarRegistroActionPerformed);
         configurarPaginacion();
-        
+        configurarVistas();
+
         archivo_actual = null;
         Lista_Campos.setModel(modelo_campos);
         configurarSpinners();
@@ -1107,6 +1117,7 @@ public class GUI extends javax.swing.JFrame {
         else {
             cerrarRegistros();
             archivo_actual = null;
+            actualizarVistas();
             aviso("Archivo cerrado exitosamente");
         }
         
@@ -1721,6 +1732,7 @@ public class GUI extends javax.swing.JFrame {
                 int offset = r.insertar(avail, indices); // hueco de la avail list o final del archivo
                 
                 indicesSucios = true;
+                actualizarVistas();
                 listarDesdeInicio();
                 JOptionPane.showMessageDialog(this, "Registro guardado (offset " + offset + ").");
                 return;
@@ -1763,6 +1775,7 @@ public class GUI extends javax.swing.JFrame {
             }
             Registro.eliminar(avail, campos, indices, k.getOffset());
             indicesSucios = true;
+            actualizarVistas();
             listarDesdeInicio();
             JOptionPane.showMessageDialog(this, "Registro borrado. Su espacio pasó a la avail list.");
         } catch (IllegalArgumentException ex) {
@@ -1930,6 +1943,7 @@ public class GUI extends javax.swing.JFrame {
         actualizarLista();
         actualizarBotones();
         listarDesdeInicio();
+        actualizarVistas();
     }
     
     private void actualizarBotones() {
@@ -2032,6 +2046,7 @@ public class GUI extends javax.swing.JFrame {
                 borrarArchivosDeArbol(archivo_actual.getParentFile(), archivo_actual.getName().replace(".dat", ""));
                 estructuraSinGuardar = false;
                 prepararIndices();
+                actualizarVistas();
             }
             guardarIndices();
             JOptionPane.showMessageDialog(this, "Archivo guardado correctamente.");
@@ -2105,7 +2120,49 @@ public class GUI extends javax.swing.JFrame {
         actualizarLista();
         txtArchivoActual.setText("[Archivo inválido!]");
         actualizarBotones();
+        actualizarVistas();
         aviso(motivo);
+    }
+
+    // ------------------------------------------------------------ vistas (árbol B y avail list)
+
+    private void configurarVistas() {
+        javax.swing.JMenu menuVer = new javax.swing.JMenu("Ver");
+        javax.swing.JMenuItem jmiArbol = new javax.swing.JMenuItem("Árbol B");
+        jmiArbol.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_B,
+                java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        menuVer.add(jmiArbol);
+        javax.swing.JMenuItem jmiAvail = new javax.swing.JMenuItem("Avail list");
+        jmiAvail.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_L,
+                java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        jmiAvail.addActionListener(e -> mostrarVistaAvail());
+        menuVer.add(jmiAvail);
+        Menu_Bar.add(menuVer);
+    }
+
+    // llamar después de cada operación que modifique los índices o el archivo de datos
+    private void actualizarVistas() {
+        if (ventanaAvail != null && ventanaAvail.isVisible()) {
+            cargarVistaAvail();
+        }
+    }
+
+    private void mostrarVistaAvail() {
+        if (ventanaAvail == null) {
+            vistaAvail = new VistaAvail();
+            ventanaAvail = new JDialog(this, "Avail list", false);   // no modal, igual que la del árbol
+            ventanaAvail.setDefaultCloseOperation(javax.swing.WindowConstants.HIDE_ON_CLOSE);
+            ventanaAvail.setContentPane(vistaAvail);
+            ventanaAvail.setSize(460, 400);
+            ventanaAvail.setLocationRelativeTo(this);
+        }
+        cargarVistaAvail();
+        ventanaAvail.setVisible(true);
+        ventanaAvail.toFront();
+    }
+
+    private void cargarVistaAvail() {
+        vistaAvail.actualizar(archivo_actual != null ? avail : null);
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
