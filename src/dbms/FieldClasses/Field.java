@@ -70,6 +70,7 @@ public abstract class Field {
         
         ByteBuffer bb = ByteBuffer.allocate(FIXED_SIZE);
         bb.put(indexable);
+        bb.put(foraneous);
         bb.put(opt);
         bb.put(has_dft);
         bb.put(name_size);
@@ -84,6 +85,14 @@ public abstract class Field {
     
     public void set_if_dft(boolean valor) { 
         this.has_dft = (byte)(valor ? 1 : 0); 
+    }
+
+    public byte isForaneous() {
+        return foraneous;
+    }
+
+    public void setForaneous(boolean valor) {
+        this.foraneous = (byte)(valor ? 1 : 0);
     }
     
     public boolean isIndexable() { 
