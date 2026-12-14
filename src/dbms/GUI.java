@@ -43,6 +43,9 @@ public class GUI extends javax.swing.JFrame {
     private boolean opcionalPendiente;
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(GUI.class.getName());
     private boolean llaveCambiada = false;
+    // campos renombrados que todavía no se guardaron, en orden: {nombre viejo, nombre nuevo}.
+    // Al guardar se aplican a las declaraciones de llaves foráneas (.fk), que guardan los nombres.
+    private final ArrayList<String[]> renombresPendientes = new ArrayList<>();
 
     // ---- registros / avail list / índices
     private static final int PAGINA = 10;              // registros por página (nunca más en memoria)
@@ -68,7 +71,17 @@ public class GUI extends javax.swing.JFrame {
         Functions.test();
         
         initComponents();
-        
+
+        // la X de la ventana hace lo mismo que Archivo > Salir: con EXIT_ON_CLOSE (lo que pone
+        // initComponents) la aplicación se cerraba sin guardar los índices
+        setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+                salir();
+            }
+        });
+
         btnBorrarRegsitro.addActionListener(this::btnBorrarRegistroActionPerformed);
         configurarPaginacion();
         configurarVistas();
@@ -1169,7 +1182,12 @@ public class GUI extends javax.swing.JFrame {
 
     private void EnteroAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_EnteroAceptarActionPerformed
         int valor = (int) EnteroJSpinner.getValue();
-        campoResultado = new IntField(nombrePendiente, opcionalPendiente, false, valor);
+        try {
+            campoResultado = new IntField(nombrePendiente, opcionalPendiente, false, valor);
+        } catch (IllegalArgumentException ex) {
+            avisoEn(DialogEntero, ex.getMessage());
+            return;
+        }
         DialogEntero.setVisible(false);
     }//GEN-LAST:event_EnteroAceptarActionPerformed
 
@@ -1212,7 +1230,12 @@ public class GUI extends javax.swing.JFrame {
             avisoEn(DialogDecimal, "El valor no puede ser NaN ni infinito.");
             return;
         }
-        campoResultado = new DecimalField(nombrePendiente, opcionalPendiente, false, valor);
+        try {
+            campoResultado = new DecimalField(nombrePendiente, opcionalPendiente, false, valor);
+        } catch (IllegalArgumentException ex) {
+            avisoEn(DialogDecimal, ex.getMessage());
+            return;
+        }
         DialogDecimal.setVisible(false);
     }//GEN-LAST:event_DecimalAceptarActionPerformed
 
@@ -1226,13 +1249,23 @@ public class GUI extends javax.swing.JFrame {
             avisoEn(DialogFecha, "La fecha " + dia + "/" + mes + "/" + anio + " no existe en el calendario.");
             return;
         }
-        campoResultado = new DateField(nombrePendiente, opcionalPendiente, false, (short) anio, (byte) mes, (byte) dia);
+        try {
+            campoResultado = new DateField(nombrePendiente, opcionalPendiente, false, (short) anio, (byte) mes, (byte) dia);
+        } catch (IllegalArgumentException ex) {
+            avisoEn(DialogFecha, ex.getMessage());
+            return;
+        }
         DialogFecha.setVisible(false);
     }//GEN-LAST:event_FechaAceptarActionPerformed
 
     private void BooleanoAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BooleanoAceptarActionPerformed
         boolean valor = "True".equals(BooleandoTFCmbBox.getSelectedItem());
-        campoResultado = new BoolField(nombrePendiente, opcionalPendiente, false, valor);
+        try {
+            campoResultado = new BoolField(nombrePendiente, opcionalPendiente, false, valor);
+        } catch (IllegalArgumentException ex) {
+            avisoEn(DialogBoolean, ex.getMessage());
+            return;
+        }
         DialogBoolean.setVisible(false);
     }//GEN-LAST:event_BooleanoAceptarActionPerformed
 
@@ -1294,6 +1327,9 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         campos.set(i, nuevo);
+        if (!actual.getName().equals(nombre)) {
+            renombresPendientes.add(new String[]{actual.getName(), nombre});
+        }
         estructuraSinGuardar = true;
         if (i == 0) {
             llaveCambiada = true;
@@ -1348,7 +1384,8 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         try {
-            String motivo = LlavesForaneas.motivoNoBorrarCampo(archivo_actual, campos.get(i).getName());
+            // el .fk tiene el nombre guardado, que puede ser otro si el campo se renombró sin guardar
+            String motivo = LlavesForaneas.motivoNoBorrarCampo(archivo_actual, nombreGuardado(campos.get(i).getName()));
             if (motivo != null) {
                 aviso(motivo);
                 return;
@@ -1390,16 +1427,21 @@ public class GUI extends javax.swing.JFrame {
     }//GEN-LAST:event_jmiGuardarActionPerformed
 
     private void JMISalirActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_JMISalirActionPerformed
-        // TODO add your handling code here:
+        salir();
+    }//GEN-LAST:event_JMISalirActionPerformed
+
+    // Archivo > Salir y la X de la ventana
+    private void salir() {
         if (archivo_actual != null) {
             if (JOptionPane.showOptionDialog(this, "Desea guardar?", "", JOptionPane.YES_NO_OPTION, 0, null, new String[]{"Si", "No"}, 0) == 0) {
                 guardarCampos();
             }
         }
+        // los índices se guardan aunque diga que no: los registros ya están escritos en el archivo
+        // de datos, y un árbol viejo en disco apuntaría a offsets que ya no corresponden
         guardarIndicesSilencioso();
         System.exit(0);
-        
-    }//GEN-LAST:event_JMISalirActionPerformed
+    }
 
     private void DecimaltxtFieldActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_DecimaltxtFieldActionPerformed
         // TODO add your handling code here:
@@ -1491,6 +1533,9 @@ public class GUI extends javax.swing.JFrame {
             aviso("Seleccioná en la lista el campo que va a ser llave foránea.");
             return;
         }
+        if (bloqueadoPorCamposSinGuardar()) {
+            return;
+        }
         File[] dats = archivo_actual.getAbsoluteFile().getParentFile().listFiles((d, n) -> n.endsWith(".dat"));
         if (dats == null || dats.length == 0) {
             aviso("No hay otros archivos en esta carpeta.");
@@ -1523,6 +1568,9 @@ public class GUI extends javax.swing.JFrame {
         // Sin archivo abierto o sin campo elegido no hay nada que quitar.
         if (archivo_actual == null || i < 0) {
             aviso("Seleccioná en la lista el campo al que querés quitarle la llave foránea.");
+            return;
+        }
+        if (bloqueadoPorCamposSinGuardar()) {
             return;
         }
 
@@ -1592,6 +1640,26 @@ public class GUI extends javax.swing.JFrame {
             return true;
         }
         return false;
+    }
+
+    // Las llaves foráneas se guardan en el .fk al momento y con los nombres de campo guardados en el archivo.
+    // Si hay campos modificados sin guardar, esos nombres pueden no coincidir con los de la lista.
+    private boolean bloqueadoPorCamposSinGuardar() {
+        if (estructuraSinGuardar) {
+            aviso("Hay cambios en los campos sin guardar.\nUsá Archivo > Guardar antes de definir o quitar llaves foráneas.");
+            return true;
+        }
+        return false;
+    }
+
+    // nombre con el que el campo está guardado en el archivo (antes de los renombres sin guardar)
+    private String nombreGuardado(String nombre) {
+        for (int k = renombresPendientes.size() - 1; k >= 0; k--) {
+            if (renombresPendientes.get(k)[1].equals(nombre)) {
+                nombre = renombresPendientes.get(k)[0];
+            }
+        }
+        return nombre;
     }
 
     private boolean registrosListos() {
@@ -1681,6 +1749,7 @@ public class GUI extends javax.swing.JFrame {
         indices.clear();
         avail = null;
         estructuraSinGuardar = false;
+        renombresPendientes.clear();   // cerrar sin guardar descarta los cambios de campos
         iniciosPagina.clear();
         JTRegistros.setModel(new DefaultTableModel());
         lblPagina.setText(" ");
@@ -2019,6 +2088,7 @@ public class GUI extends javax.swing.JFrame {
 
         campos.clear();
         llaveCambiada = false;
+        renombresPendientes.clear();
 
         try {
             archivo_actual = Functions.isFileValid(file) ? file : null;
@@ -2108,8 +2178,10 @@ public class GUI extends javax.swing.JFrame {
             aviso("El nombre no puede estar vacío: cada campo necesita un nombre para identificarlo.");
             return null;
         }
-        if (nombre.getBytes(StandardCharsets.UTF_8).length > 255) {
-            aviso("El nombre es demasiado largo: el máximo es 255 bytes.");
+        int bytes = nombre.getBytes(StandardCharsets.UTF_8).length;
+        if (bytes > Field.MAX_NAME_BYTES) {
+            aviso("El nombre es demasiado largo: ocupa " + bytes + " bytes y el máximo es " + Field.MAX_NAME_BYTES
+                    + ".\n(Las letras con tilde y la ñ ocupan 2 bytes.)");
             return null;
         }
         for (int i = 0; i < campos.size(); i++) {
@@ -2148,6 +2220,13 @@ public class GUI extends javax.swing.JFrame {
                 // si la metadata quedó más corta que antes, recortar los bytes sobrantes del final
                 try (RandomAccessFile raf = new RandomAccessFile(archivo_actual, "rw")) {
                     raf.setLength(avail.inicioRegistros());
+                }
+                // los .fk guardan nombres de campos: actualizar las llaves foráneas de este archivo
+                // y las de otros archivos que apuntan a su llave primaria
+                while (!renombresPendientes.isEmpty()) {
+                    String[] r = renombresPendientes.get(0);
+                    LlavesForaneas.renombrarCampo(archivo_actual, r[0], r[1]);
+                    renombresPendientes.remove(0);
                 }
                 if (llaveCambiada) {
                     String base = archivo_actual.getName().replace(".dat", "");

@@ -165,7 +165,7 @@ public class Functions {
                 byte[] string_buffer = new byte[field_name_size];
                 bb.get(string_buffer);
                 String name = new String(string_buffer, StandardCharsets.UTF_8);
-                bb.position(bb.position() + (50 - field_name_size));
+                bb.position(bb.position() + (Field.MAX_NAME_BYTES - field_name_size));
                 // tipo de dato
                 byte type = bb.get();
                 

@@ -13,8 +13,11 @@ import java.nio.charset.StandardCharsets;
  */
 public abstract class Field {
     
+    // máximo de bytes (UTF-8) del nombre de un campo: en la metadata el nombre ocupa siempre este espacio
+    public static final int MAX_NAME_BYTES = 50;
+
     // datos que NO serán escritos en encabezado !!
-    private static final byte FIXED_SIZE = 55;
+    private static final int FIXED_SIZE = 5 + MAX_NAME_BYTES;
     public static final byte FILE_NAME_OFFSET = 27;
     
     // datos escritos en encabezado !!
@@ -31,13 +34,10 @@ public abstract class Field {
     public abstract byte getFieldType();
 
     public Field(String name, boolean opt, boolean indexable) throws IllegalArgumentException {
-        
+
+        validarLargoNombre(name);
         this.name_size = (byte)(name.getBytes(StandardCharsets.UTF_8).length + Byte.MIN_VALUE);
-        
-        if (name_size - Byte.MIN_VALUE > 50) {
-            throw new IllegalArgumentException("Nombre muy grande");
-        }
-        
+
         this.indexable = (byte)(indexable ? 1 : 0);
         
         this.foraneous = 0;
@@ -49,13 +49,10 @@ public abstract class Field {
     }
     
     public Field(String name, boolean opt, boolean indexable, boolean foraneous) throws IllegalArgumentException {
-        
+
+        validarLargoNombre(name);
         this.name_size = (byte)(name.getBytes(StandardCharsets.UTF_8).length + Byte.MIN_VALUE);
-        
-        if (name_size - Byte.MIN_VALUE > 50) {
-            throw new IllegalArgumentException("Nombre muy grande");
-        }
-        
+
         this.indexable = (byte)(indexable ? 1 : 0);
         
         this.foraneous = (byte)(foraneous ? 1 : 0);
@@ -66,6 +63,15 @@ public abstract class Field {
         
     }
     
+    // se mide el largo real antes de guardarlo en un byte (con más de 255 bytes el byte da la vuelta)
+    private static void validarLargoNombre(String name) {
+        int bytes = name.getBytes(StandardCharsets.UTF_8).length;
+        if (bytes > MAX_NAME_BYTES) {
+            throw new IllegalArgumentException("El nombre del campo ocupa " + bytes
+                    + " bytes y el máximo es " + MAX_NAME_BYTES + ".");
+        }
+    }
+
     protected ByteBuffer getGeneralData() {
         
         ByteBuffer bb = ByteBuffer.allocate(FIXED_SIZE);
