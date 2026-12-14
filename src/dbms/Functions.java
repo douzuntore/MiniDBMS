@@ -154,6 +154,8 @@ public class Functions {
                 bb.position(0);
                 // es indexable?
                 boolean indexable = bb.get() == 01;
+                // es foraneo?
+                boolean foraneous = bb.get() == 01;
                 // es obligatorio?
                 boolean opt = bb.get() == 01;
                 // valor por defecto?
@@ -189,8 +191,6 @@ public class Functions {
                         new_field = new DateField(name, opt, indexable, year, month, day);
                         break;
                     case 3:
-//                        int whole_p = bb.getInt();
-//                        int rational_p = bb.getInt();
                         double dft = bb.getDouble();
                         new_field = new DecimalField(name, opt, indexable, dft);
                         break;
@@ -203,6 +203,7 @@ public class Functions {
                 }
                 
                 new_field.set_if_dft(has_dft);
+                new_field.setForaneous(foraneous);
                 fields[i] = new_field;
                 
                 //reposicionar

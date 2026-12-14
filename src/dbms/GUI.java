@@ -138,6 +138,7 @@ public class GUI extends javax.swing.JFrame {
         cbxTipoCampo = new javax.swing.JComboBox<>();
         chkCrearObligatorio = new javax.swing.JCheckBox();
         Btn_Sin_Defecto = new javax.swing.JButton();
+        chkCrearIndexable = new javax.swing.JCheckBox();
         jpModificarCampo = new javax.swing.JPanel();
         jLabel11 = new javax.swing.JLabel();
         txtModificarNombreCampo = new javax.swing.JTextField();
@@ -147,6 +148,7 @@ public class GUI extends javax.swing.JFrame {
         chkModificarObligatorio = new javax.swing.JCheckBox();
         chkModificarSinDefecto = new javax.swing.JCheckBox();
         btnCambiarLlave = new javax.swing.JButton();
+        chkModificarIndexable = new javax.swing.JCheckBox();
         jPanel2 = new javax.swing.JPanel();
         btnEliminarCampo = new javax.swing.JButton();
         jLabel24 = new javax.swing.JLabel();
@@ -597,6 +599,9 @@ public class GUI extends javax.swing.JFrame {
         Btn_Sin_Defecto.setText("Crear sin valor por defecto");
         Btn_Sin_Defecto.addActionListener(this::Btn_Sin_DefectoActionPerformed);
 
+        chkCrearIndexable.setText("Es indexable?");
+        chkCrearIndexable.addActionListener(this::chkCrearIndexableActionPerformed);
+
         javax.swing.GroupLayout jpCrearCampoLayout = new javax.swing.GroupLayout(jpCrearCampo);
         jpCrearCampo.setLayout(jpCrearCampoLayout);
         jpCrearCampoLayout.setHorizontalGroup(
@@ -607,21 +612,23 @@ public class GUI extends javax.swing.JFrame {
                         .addGap(213, 213, 213)
                         .addComponent(jLabel6, javax.swing.GroupLayout.PREFERRED_SIZE, 108, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(jpCrearCampoLayout.createSequentialGroup()
-                        .addGap(213, 213, 213)
-                        .addComponent(chkCrearObligatorio))
-                    .addGroup(jpCrearCampoLayout.createSequentialGroup()
-                        .addGap(189, 189, 189)
-                        .addGroup(jpCrearCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                            .addComponent(cbxTipoCampo, 0, 133, Short.MAX_VALUE)
-                            .addComponent(jLabel10, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
-                    .addGroup(jpCrearCampoLayout.createSequentialGroup()
                         .addGap(131, 131, 131)
                         .addComponent(txtCrearNombreCampo, javax.swing.GroupLayout.PREFERRED_SIZE, 257, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(jpCrearCampoLayout.createSequentialGroup()
                         .addGap(51, 51, 51)
                         .addComponent(Btn_Def_Valores)
                         .addGap(54, 54, 54)
-                        .addComponent(Btn_Sin_Defecto, javax.swing.GroupLayout.PREFERRED_SIZE, 192, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                        .addComponent(Btn_Sin_Defecto, javax.swing.GroupLayout.PREFERRED_SIZE, 192, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(jpCrearCampoLayout.createSequentialGroup()
+                        .addGap(185, 185, 185)
+                        .addGroup(jpCrearCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                            .addComponent(cbxTipoCampo, 0, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                            .addComponent(jLabel10, javax.swing.GroupLayout.PREFERRED_SIZE, 133, javax.swing.GroupLayout.PREFERRED_SIZE)
+                            .addGroup(jpCrearCampoLayout.createSequentialGroup()
+                                .addGap(15, 15, 15)
+                                .addGroup(jpCrearCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                                    .addComponent(chkCrearIndexable)
+                                    .addComponent(chkCrearObligatorio))))))
                 .addGap(121, 171, Short.MAX_VALUE))
         );
         jpCrearCampoLayout.setVerticalGroup(
@@ -631,17 +638,19 @@ public class GUI extends javax.swing.JFrame {
                 .addComponent(jLabel6)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(txtCrearNombreCampo, javax.swing.GroupLayout.PREFERRED_SIZE, 36, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(44, 44, 44)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(jLabel10)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(cbxTipoCampo, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(41, 41, 41)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(chkCrearObligatorio)
-                .addGap(44, 44, 44)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(chkCrearIndexable)
+                .addGap(79, 79, 79)
                 .addGroup(jpCrearCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(Btn_Def_Valores)
                     .addComponent(Btn_Sin_Defecto))
-                .addContainerGap(83, Short.MAX_VALUE))
+                .addContainerGap(75, Short.MAX_VALUE))
         );
 
         jtpCampos.addTab("Crear", jpCrearCampo);
@@ -663,10 +672,14 @@ public class GUI extends javax.swing.JFrame {
         chkModificarObligatorio.setText("Obligatorio");
 
         chkModificarSinDefecto.setForeground(new java.awt.Color(0, 0, 0));
-        chkModificarSinDefecto.setText("Sin valor po defecto");
+        chkModificarSinDefecto.setText("Sin valor por defecto");
 
         btnCambiarLlave.setText("Hacer llave primaria");
         btnCambiarLlave.addActionListener(this::btnCambiarLlaveActionPerformed);
+
+        chkModificarIndexable.setForeground(new java.awt.Color(0, 0, 0));
+        chkModificarIndexable.setText("Indexable");
+        chkModificarIndexable.addActionListener(this::chkModificarIndexableActionPerformed);
 
         javax.swing.GroupLayout jpModificarCampoLayout = new javax.swing.GroupLayout(jpModificarCampo);
         jpModificarCampo.setLayout(jpModificarCampoLayout);
@@ -684,9 +697,6 @@ public class GUI extends javax.swing.JFrame {
                         .addGap(221, 221, 221)
                         .addComponent(jLabel11, javax.swing.GroupLayout.PREFERRED_SIZE, 108, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(jpModificarCampoLayout.createSequentialGroup()
-                        .addGap(221, 221, 221)
-                        .addComponent(chkModificarObligatorio))
-                    .addGroup(jpModificarCampoLayout.createSequentialGroup()
                         .addGap(198, 198, 198)
                         .addComponent(chkModificarSinDefecto))
                     .addGroup(jpModificarCampoLayout.createSequentialGroup()
@@ -696,8 +706,13 @@ public class GUI extends javax.swing.JFrame {
                         .addComponent(btnCambiarLlave, javax.swing.GroupLayout.PREFERRED_SIZE, 168, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(jpModificarCampoLayout.createSequentialGroup()
                         .addGap(143, 143, 143)
-                        .addComponent(txtModificarNombreCampo, javax.swing.GroupLayout.PREFERRED_SIZE, 257, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addContainerGap(183, Short.MAX_VALUE))
+                        .addComponent(txtModificarNombreCampo, javax.swing.GroupLayout.PREFERRED_SIZE, 257, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(jpModificarCampoLayout.createSequentialGroup()
+                        .addGap(221, 221, 221)
+                        .addGroup(jpModificarCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
+                            .addComponent(chkModificarIndexable)
+                            .addComponent(chkModificarObligatorio))))
+                .addContainerGap(187, Short.MAX_VALUE))
         );
         jpModificarCampoLayout.setVerticalGroup(
             jpModificarCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -710,15 +725,17 @@ public class GUI extends javax.swing.JFrame {
                 .addComponent(jLabel12)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addComponent(cbxModificarTipoCampo, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(21, 21, 21)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(chkModificarObligatorio)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(chkModificarIndexable)
+                .addGap(1, 1, 1)
                 .addComponent(chkModificarSinDefecto)
                 .addGap(30, 30, 30)
                 .addGroup(jpModificarCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(btnModificarCampo)
                     .addComponent(btnCambiarLlave))
-                .addContainerGap(74, Short.MAX_VALUE))
+                .addContainerGap(66, Short.MAX_VALUE))
         );
 
         jtpCampos.addTab("Modificar", jpModificarCampo);
@@ -855,7 +872,7 @@ public class GUI extends javax.swing.JFrame {
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                         .addComponent(btnCargarRegistros, javax.swing.GroupLayout.PREFERRED_SIZE, 200, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(jpRegistrosLayout.createSequentialGroup()
-                        .addGap(0, 12, Short.MAX_VALUE)
+                        .addGap(0, 93, Short.MAX_VALUE)
                         .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
                             .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 876, javax.swing.GroupLayout.PREFERRED_SIZE)
                             .addGroup(jpRegistrosLayout.createSequentialGroup()
@@ -884,7 +901,7 @@ public class GUI extends javax.swing.JFrame {
                     .addGroup(jpRegistrosLayout.createSequentialGroup()
                         .addGap(27, 27, 27)
                         .addComponent(btnCargarRegistros, javax.swing.GroupLayout.PREFERRED_SIZE, 50, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 45, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 53, Short.MAX_VALUE)
                 .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jpRegistrosLayout.createSequentialGroup()
                         .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
@@ -1184,7 +1201,7 @@ public class GUI extends javax.swing.JFrame {
         if (nombre == null) {
             return;
         }
-        Field nuevo = pedirCampo(nombre, !chkCrearObligatorio.isSelected(), cbxTipoCampo.getSelectedIndex());
+        Field nuevo = pedirCampo(nombre, !chkCrearObligatorio.isSelected(), !chkCrearIndexable.isSelected(), cbxTipoCampo.getSelectedIndex());
         if (nuevo == null) {
             return;
         }
@@ -1216,6 +1233,7 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         boolean opcional = i == 0 ? false : !chkModificarObligatorio.isSelected();
+        boolean indexable = i == 0 ? true : !chkModificarIndexable.isSelected();
         Field nuevo;
         if (chkModificarSinDefecto.isSelected()) {
             if (!opcional && i != 0) {
@@ -1224,7 +1242,7 @@ public class GUI extends javax.swing.JFrame {
             }
             nuevo = crearCampoSinDefecto(nombre, opcional, tipo, actual.isIndexable());
         } else {
-            nuevo = pedirCampo(nombre, opcional, tipo);
+            nuevo = pedirCampo(nombre, opcional, indexable, tipo);
             if (nuevo != null) {
                 nuevo.setIndexable(actual.isIndexable());
             }
@@ -1308,6 +1326,8 @@ public class GUI extends javax.swing.JFrame {
         cbxModificarTipoCampo.setSelectedIndex(f.getFieldType());
         chkModificarObligatorio.setSelected(!f.isOpcional());
         chkModificarObligatorio.setEnabled(i != 0);
+        chkModificarIndexable.setSelected(!f.isOpcional());
+        chkModificarIndexable.setEnabled(i != 0);
     }//GEN-LAST:event_Lista_CamposValueChanged
 
     private void jmiGuardarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jmiGuardarActionPerformed
@@ -1399,6 +1419,14 @@ public class GUI extends javax.swing.JFrame {
         btnIntroducirRegistro.setSelected(false);
         introducirRegistro();
     }//GEN-LAST:event_btnIntroducirRegistroActionPerformed
+
+    private void chkCrearIndexableActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_chkCrearIndexableActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_chkCrearIndexableActionPerformed
+
+    private void chkModificarIndexableActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_chkModificarIndexableActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_chkModificarIndexableActionPerformed
 
     /**
      * @param args the command line arguments
@@ -1633,8 +1661,8 @@ public class GUI extends javax.swing.JFrame {
         if (c instanceof BoolField) {
             return "  sí / no";
         }
-        if (c instanceof TextField) {
-            return "  máx. " + (((TextField) c).getMax_size() - Short.MIN_VALUE) + " bytes";
+        if (c instanceof TextField t_field) {
+            return "  máx. " + (t_field.getMax_size() - Short.MIN_VALUE) + " bytes";
         }
         return "";
     }
@@ -1967,7 +1995,7 @@ public class GUI extends javax.swing.JFrame {
         return nombre;
     }
 
-    private Field pedirCampo(String nombre, boolean opcional, int tipo) {
+    private Field pedirCampo(String nombre, boolean opcional, boolean indexable, int tipo) {
         campoResultado = null;
         nombrePendiente = nombre;
         opcionalPendiente = opcional;
@@ -2124,7 +2152,9 @@ public class GUI extends javax.swing.JFrame {
     private javax.swing.JToggleButton btnVerCruce;
     private javax.swing.JComboBox<String> cbxModificarTipoCampo;
     private javax.swing.JComboBox<String> cbxTipoCampo;
+    private javax.swing.JCheckBox chkCrearIndexable;
     private javax.swing.JCheckBox chkCrearObligatorio;
+    private javax.swing.JCheckBox chkModificarIndexable;
     private javax.swing.JCheckBox chkModificarObligatorio;
     private javax.swing.JCheckBox chkModificarSinDefecto;
     private javax.swing.JLabel jLabel1;
