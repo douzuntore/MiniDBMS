@@ -13,14 +13,17 @@ import java.nio.charset.StandardCharsets;
  */
 public class Header {
     
-    private static final int FIXED_SIZE = 30;
+    private static final int FIXED_SIZE = 38;
     public static final byte[] SIGNATURE = {18, 84, -47, 21};
-    public static final short VERSION = 14;
-    
+    // versión 15: se agregaron el tamaño mínimo de hueco y los bytes libres (después de los contadores)
+    public static final short VERSION = 15;
+
     private byte av_policy;
     private int av_head = -1;
     private int active_recs = 0;
     private int deleted_recs = 0;
+    private int tam_min_hueco = AvailList.TAM_MIN_HUECO_POR_DEFECTO;
+    private int free_bytes = 0;
     private short f_name_size;
     private String file_name;
     
@@ -48,7 +51,11 @@ public class Header {
         
         bb.putInt(active_recs);
         bb.putInt(deleted_recs);
-        
+
+        // tamaño mínimo de hueco (lo usa la avail list) y bytes libres (suma de los huecos de la lista)
+        bb.putInt(tam_min_hueco);
+        bb.putInt(free_bytes);
+
         bb.putShort(f_name_size);
         bb.put(file_name.getBytes(StandardCharsets.UTF_8));
         

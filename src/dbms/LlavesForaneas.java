@@ -78,6 +78,29 @@ public class LlavesForaneas {
         cache.clear();
     }
 
+    // Lote (Cargar registros): mientras dura nadie más toca los archivos, así que el .fk se lee una
+    // sola vez y cada destino se revisa una sola vez; después cada fila solo busca su valor en el árbol.
+    // loteDat == null: no hay lote.
+    private static File loteDat = null;
+    private static ArrayList<Referencia> loteReferencias = null;
+    private static Indice lotePkPropio = null;   // índice en memoria de la llave primaria del archivo que se carga
+    private static final HashMap<String, Destino> loteDestinos = new HashMap<>();
+
+    // pkPropio: por si una llave foránea apunta al mismo archivo; sus filas nuevas solo están en ese índice
+    public static void iniciarLote(File dat, Indice pkPropio) throws IOException {
+        terminarLote();
+        loteReferencias = cargar(dat);
+        lotePkPropio = pkPropio;
+        loteDat = dat;
+    }
+
+    public static void terminarLote() {
+        loteDat = null;
+        loteReferencias = null;
+        lotePkPropio = null;
+        loteDestinos.clear();
+    }
+
   
     // 1. guardar y leer las declaraciones
   
@@ -209,7 +232,9 @@ public class LlavesForaneas {
    
     // Se llama justo antes de guardar el registro. Si algún valor apunta a algo que no existe, lo rechaza.
     public static void validarRegistro(File dat, ArrayList<Field> campos, Registro r) throws IOException {
-        for (Referencia ref : cargar(dat)) {
+        boolean enLote = loteDat != null && loteDat.equals(dat);
+        ArrayList<Referencia> referencias = enLote ? loteReferencias : cargar(dat);
+        for (Referencia ref : referencias) {
             int ci = posicion(campos, ref.campo);
             if (ci < 0) {
                 throw new IllegalStateException("La llave foránea apunta al campo \"" + ref.campo + "\", que ya no existe.");
@@ -220,7 +245,30 @@ public class LlavesForaneas {
                 continue;      // campo vacío (era opcional): no hay nada que comprobar
             }
 
-            Destino destino = abrirDestino(dat, ref);
+            // apunta al mismo archivo que se está cargando: se busca en su índice en memoria,
+            // que ya tiene las filas cargadas antes que esta
+            if (enLote && lotePkPropio != null
+                    && archivoDat(dat, ref.archivoDestino).getAbsoluteFile().equals(dat.getAbsoluteFile())) {
+                if (!lotePkPropio.nombre.equals(ref.campoDestino)) {
+                    throw new IllegalStateException("La llave primaria de \"" + ref.archivoDestino + "\" ahora es \""
+                            + lotePkPropio.nombre + "\", pero la llave foránea apuntaba a \"" + ref.campoDestino
+                            + "\". Hay que volver a definirla.");
+                }
+                if (lotePkPropio.buscar(valor) == null) {
+                    throw new IllegalArgumentException("El valor \"" + valor + "\" del campo \"" + ref.campo
+                            + "\" no existe en \"" + ref.archivoDestino + "\" (" + ref.campoDestino
+                            + "). Primero tiene que existir ese registro en \"" + ref.archivoDestino + "\".");
+                }
+                continue;
+            }
+
+            Destino destino = enLote ? loteDestinos.get(ref.archivoDestino) : null;
+            if (destino == null) {
+                destino = abrirDestino(dat, ref);
+                if (enLote) {
+                    loteDestinos.put(ref.archivoDestino, destino);
+                }
+            }
             if (destino.pk.buscar(valor) == null) {
                 throw new IllegalArgumentException("El valor \"" + valor + "\" del campo \"" + ref.campo
                         + "\" no existe en \"" + ref.archivoDestino + "\" (" + ref.campoDestino

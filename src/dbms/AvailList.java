@@ -33,6 +33,9 @@ public class AvailList {
     private static final int POS_TAM_ENCABEZADO = 6;
     private static final int POS_POLITICA = 14;
     private static final int POS_CABEZA = 15;
+    // después de la cabeza van los contadores: activos (19) y eliminados (23)
+    private static final int POS_TAM_MIN_HUECO = 27;
+    private static final int POS_BYTES_LIBRES = 31;
 
     // las tres políticas, el número es el que se guarda en el byte de política del encabezado
     public static final int PRIMER_AJUSTE = 0;
@@ -43,14 +46,55 @@ public class AvailList {
     // si algo mide menos que eso no puede ser hueco porque no le caben sus propios punteros
     public static final int TAM_MIN_HUECO = 17;
 
+    // Tamaño mínimo de hueco que se guarda en el encabezado de cada archivo nuevo (no puede ser menor
+    // que TAM_MIN_HUECO). Un sobrante más chico que el del archivo no se vuelve hueco: queda como
+    // relleno del registro. Para usar otro valor se cambia acá y se crean los archivos de nuevo.
+    public static final int TAM_MIN_HUECO_POR_DEFECTO = 17;
+
     private static final byte LIBRE = 0;
     private static final byte ACTIVO = 1;
     private static final int NULO = -1;
 
     private final File archivo;
 
+    // Archivo abierto durante un lote (cargar o exportar muchos registros de una vez).
+    // Normalmente cada operación abre el archivo y lo cierra; en Windows cerrar un archivo después
+    // de escribirle cuesta ~0.6 ms, así que en un lote se abre una sola vez y se cierra al final.
+    // null = no hay lote.
+    private RandomAccessFile lote = null;
+
     public AvailList(File archivo) {
         this.archivo = archivo;
+    }
+
+    // Abre el archivo para un lote. modo "r" (solo leer: exportar, buscar) o "rw" (cargar).
+    // Siempre hay que llamar terminarLote() al final, en un finally.
+    public void iniciarLote(String modo) throws IOException {
+        terminarLote();
+        lote = new RandomAccessFile(archivo, modo);
+    }
+
+    public void terminarLote() throws IOException {
+        if (lote != null) {
+            RandomAccessFile r = lote;
+            lote = null;
+            r.close();
+        }
+    }
+
+    // el archivo del lote si hay uno abierto; si no, se abre uno para esta operación
+    private RandomAccessFile abrir(String modo) throws IOException {
+        if (lote != null) {
+            return lote;
+        }
+        return new RandomAccessFile(archivo, modo);
+    }
+
+    // cierra lo que abrió abrir(), pero el archivo del lote queda abierto hasta terminarLote()
+    private void cerrar(RandomAccessFile raf) throws IOException {
+        if (raf != lote) {
+            raf.close();
+        }
     }
 
     // un hueco "visto desde afuera": dónde empieza y cuánto mide (con todo y sus bytes de control)
@@ -78,7 +122,8 @@ public class AvailList {
     public int guardarRegistro(byte[] cuerpo) throws IOException {
         int necesario = tamanioBloque(cuerpo.length);
 
-        try (RandomAccessFile raf = new RandomAccessFile(archivo, "rw")) {
+        RandomAccessFile raf = abrir("rw");
+        try {
             Hueco hueco = reservarEn(raf, necesario);
 
             int offset;
@@ -96,16 +141,21 @@ public class AvailList {
             escribirBloqueActivo(raf, offset, tamReal, cuerpo);
             sumarContadores(raf, 1, 0);   // un registro activo más
             return offset;
+        } finally {
+            cerrar(raf);
         }
     }
 
     // Borra un registro, lo convierte en hueco, lo junta con los huecos que tenga pegados
     // y lo mete a la lista. "offset" es donde empieza el registro (el que guardan los índices).
     public void liberar(int offset) throws IOException {
-        try (RandomAccessFile raf = new RandomAccessFile(archivo, "rw")) {
+        RandomAccessFile raf = abrir("rw");
+        try {
             validarActivo(raf, offset);
             liberarEn(raf, offset, leerInt(raf, offset));
             sumarContadores(raf, -1, 1);   // un activo menos y un eliminado más
+        } finally {
+            cerrar(raf);
         }
     }
 
@@ -117,14 +167,15 @@ public class AvailList {
     public int reescribirRegistro(int offset, byte[] cuerpo) throws IOException {
         int necesario = tamanioBloque(cuerpo.length);
 
-        try (RandomAccessFile raf = new RandomAccessFile(archivo, "rw")) {
+        RandomAccessFile raf = abrir("rw");
+        try {
             validarActivo(raf, offset);
             int tamActual = leerInt(raf, offset);
 
             if (necesario <= tamActual) {
                 // cabe en el mismo lugar
                 int sobrante = tamActual - necesario;
-                if (sobrante >= TAM_MIN_HUECO) {
+                if (sobrante >= tamMinHueco(raf)) {
                     // el registro se queda con el principio y lo que sobra al final se vuelve hueco
                     escribirBloqueActivo(raf, offset, necesario, cuerpo);
                     liberarEn(raf, offset + necesario, sobrante);//liberarEn lo junta con el bloque de después si también es hueco)
@@ -152,6 +203,8 @@ public class AvailList {
             // el registro original sigue intacto
             liberarEn(raf, offset, tamActual);
             return nuevoOffset;
+        } finally {
+            cerrar(raf);
         }
     }
 
@@ -159,15 +212,19 @@ public class AvailList {
     // Devuelve null si ningún hueco sirve. El que llame debe escribir el bloque enseguida
     // (por eso lo normal es usar guardarRegistro y no este directo).
     public Hueco reservar(int necesario) throws IOException {
-        try (RandomAccessFile raf = new RandomAccessFile(archivo, "rw")) {
+        RandomAccessFile raf = abrir("rw");
+        try {
             return reservarEn(raf, necesario);
+        } finally {
+            cerrar(raf);
         }
     }
 
     // todos los huecos en el orden de la lista (para la vista de la avail list)
     public ArrayList<Hueco> listarHuecos() throws IOException {
         ArrayList<Hueco> huecos = new ArrayList<>();
-        try (RandomAccessFile raf = new RandomAccessFile(archivo, "r")) {
+        RandomAccessFile raf = abrir("r");
+        try {
             int maxPasos = maxPasos(raf);
             int pasos = 0;
             int actual = leerInt(raf, POS_CABEZA);
@@ -178,22 +235,39 @@ public class AvailList {
                 huecos.add(new Hueco(actual, leerInt(raf, actual)));
                 actual = leerInt(raf, actual + 9);
             }
+        } finally {
+            cerrar(raf);
         }
         return huecos;
     }
 
-    // suma del tamaño de todos los huecos (el "bytes libres" de las métricas)
+    // suma del tamaño de todos los huecos de la lista (el "bytes libres" de las métricas).
+    // Se guarda en el encabezado y se actualiza cada vez que un hueco entra o sale de la lista.
     public long bytesLibres() throws IOException {
-        long total = 0;
-        for (Hueco h : listarHuecos()) {
-            total += h.size;
+        RandomAccessFile raf = abrir("r");
+        try {
+            return leerInt(raf, POS_BYTES_LIBRES);
+        } finally {
+            cerrar(raf);
         }
-        return total;
+    }
+
+    // el tamaño mínimo de hueco guardado en el encabezado de este archivo
+    public int getTamMinHueco() throws IOException {
+        RandomAccessFile raf = abrir("r");
+        try {
+            return tamMinHueco(raf);
+        } finally {
+            cerrar(raf);
+        }
     }
 
     public int getPolitica() throws IOException {
-        try (RandomAccessFile raf = new RandomAccessFile(archivo, "r")) {
+        RandomAccessFile raf = abrir("r");
+        try {
             return leerByte(raf, POS_POLITICA);
+        } finally {
+            cerrar(raf);
         }
     }
 
@@ -201,27 +275,36 @@ public class AvailList {
         if (politica < PRIMER_AJUSTE || politica > PEOR_AJUSTE) {
             throw new IllegalArgumentException("Política inválida: " + politica);
         }
-        try (RandomAccessFile raf = new RandomAccessFile(archivo, "rw")) {
+        RandomAccessFile raf = abrir("rw");
+        try {
             raf.seek(POS_POLITICA);
             raf.writeByte(politica);
+        } finally {
+            cerrar(raf);
         }
     }
     
     public int getCantidadRegistros() throws IOException {
-        try (RandomAccessFile raf = new RandomAccessFile(archivo, "rw")) {
+        RandomAccessFile raf = abrir("rw");
+        try {
             FileChannel fc = raf.getChannel();
             ByteBuffer bb = ByteBuffer.allocate(4);
             fc.read(bb, 19);
             return bb.position(0).getInt();
+        } finally {
+            cerrar(raf);
         }
     }
     
     public int getCantidadEliminados() throws IOException {
-        try (RandomAccessFile raf = new RandomAccessFile(archivo, "rw")) {
+        RandomAccessFile raf = abrir("rw");
+        try {
             FileChannel fc = raf.getChannel();
             ByteBuffer bb = ByteBuffer.allocate(4);
             fc.read(bb, 23);
             return bb.position(0).getInt();
+        } finally {
+            cerrar(raf);
         }
     }
 
@@ -229,36 +312,49 @@ public class AvailList {
 
     // offset donde empieza el primer bloque (justo después del encabezado/metadata)
     public long inicioRegistros() throws IOException {
-        try (RandomAccessFile raf = new RandomAccessFile(archivo, "r")) {
+        RandomAccessFile raf = abrir("r");
+        try {
             return inicioRegistros(raf);
+        } finally {
+            cerrar(raf);
         }
     }
 
-    public long longitudArchivo() {
+    public long longitudArchivo() throws IOException {
+        if (lote != null) {
+            return lote.length();
+        }
         return archivo.length();
     }
 
     // tamaño total del bloque (activo o hueco) que empieza en offset; sirve para saltar al siguiente bloque
     public int tamanioBloqueEn(int offset) throws IOException {
-        try (RandomAccessFile raf = new RandomAccessFile(archivo, "r")) {
+        RandomAccessFile raf = abrir("r");
+        try {
             int tam = leerInt(raf, offset);
             if (tam < TAM_MIN_HUECO || (long) offset + tam > raf.length()) {
                 throw new IOException("El archivo está dañado: bloque inválido en " + offset);
             }
             return tam;
+        } finally {
+            cerrar(raf);
         }
     }
 
     public boolean esActivo(int offset) throws IOException {
-        try (RandomAccessFile raf = new RandomAccessFile(archivo, "r")) {
+        RandomAccessFile raf = abrir("r");
+        try {
             return leerByte(raf, offset + 4) == ACTIVO;
+        } finally {
+            cerrar(raf);
         }
     }
 
     // Devuelve los bytes de los campos del registro (sin tamaño, estado ni boundary tag).
     // Puede traer ceros de relleno al final; los campos se parsean en orden y el relleno se ignora.
     public byte[] leerCuerpo(int offset) throws IOException {
-        try (RandomAccessFile raf = new RandomAccessFile(archivo, "r")) {
+        RandomAccessFile raf = abrir("r");
+        try {
             if (offset < inicioRegistros(raf) || offset + 9L > raf.length()) {
                 throw new IllegalArgumentException("El offset " + offset + " no está dentro de los registros del archivo");
             }
@@ -273,6 +369,8 @@ public class AvailList {
             raf.seek(offset + 5);
             raf.readFully(cuerpo);
             return cuerpo;
+        } finally {
+            cerrar(raf);
         }
     }
 
@@ -286,7 +384,7 @@ public class AvailList {
         quitarDeLista(raf, elegido.offset);
 
         int sobrante = elegido.size - necesario;
-        if (sobrante >= TAM_MIN_HUECO) {
+        if (sobrante >= tamMinHueco(raf)) {
             // sobra suficiente, el registro se queda con el principio y lo que queda
             // al final sigue siendo un hueco, pero nuevo y más chiquito
             int offsetSobrante = elegido.offset + necesario;
@@ -396,9 +494,19 @@ public class AvailList {
         fc.write(bb.flip(), 19);
     }
 
+    private void sumarBytesLibres(RandomAccessFile raf, int bytes) throws IOException {
+        escribirInt(raf, POS_BYTES_LIBRES, leerInt(raf, POS_BYTES_LIBRES) + bytes);
+    }
+
+    // el del encabezado, pero nunca menos de lo que necesita un hueco para guardar sus punteros
+    private int tamMinHueco(RandomAccessFile raf) throws IOException {
+        return Math.max(TAM_MIN_HUECO, leerInt(raf, POS_TAM_MIN_HUECO));
+    }
+
     // Saca un hueco de la lista arreglando los punteros de sus vecinos.
     // Por eso la lista es doble: con "anterior" no hace falta recorrerla desde el inicio.
     private void quitarDeLista(RandomAccessFile raf, int offset) throws IOException {
+        sumarBytesLibres(raf, -leerInt(raf, offset));   // ese espacio ya no está libre en la lista
         int anterior = leerInt(raf, offset + 5);
         int siguiente = leerInt(raf, offset + 9);
 
@@ -416,6 +524,7 @@ public class AvailList {
 
     // Meto un hueco al principio de la lista asi no se recorre nada.
     private void insertarAlInicio(RandomAccessFile raf, int offset) throws IOException {
+        sumarBytesLibres(raf, leerInt(raf, offset));   // el hueco ya tiene escrito su tamaño
         int cabezaVieja = leerInt(raf, POS_CABEZA);
 
         escribirInt(raf, offset + 5, NULO);

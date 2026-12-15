@@ -120,11 +120,16 @@ public class Registro {
             if (f instanceof DateField) {
                 String[] p = t.split("[/\\-|]");
                 if (p.length != 3) {
-                    throw new IllegalArgumentException("\"" + nombre + "\" debe tener formato dd/mm/aaaa.");
+                    throw new IllegalArgumentException("\"" + nombre + "\" debe tener formato dd/mm/aaaa o aaaa-mm-dd.");
                 }
                 int d = Integer.parseInt(p[0].trim());
                 int m = Integer.parseInt(p[1].trim());
                 int y = Integer.parseInt(p[2].trim());
+                if (p[0].trim().length() == 4) {
+                    // aaaa-mm-dd (como vienen los archivos CSV/JSON y como se exporta)
+                    y = Integer.parseInt(p[0].trim());
+                    d = Integer.parseInt(p[2].trim());
+                }
                 if (y < 1900 || y > 9999) {
                     throw new IllegalArgumentException("\"" + nombre + "\": el año debe estar entre 1900 y 9999.");
                 }
@@ -144,7 +149,7 @@ public class Registro {
                 throw new IllegalArgumentException("\"" + nombre + "\" debe ser un número entero.");
             }
             if (f instanceof DateField) {
-                throw new IllegalArgumentException("\"" + nombre + "\" debe tener formato dd/mm/aaaa con números.");
+                throw new IllegalArgumentException("\"" + nombre + "\" debe tener formato dd/mm/aaaa o aaaa-mm-dd con números.");
             }
             throw new IllegalArgumentException("\"" + nombre + "\" debe ser un número decimal.");
         } catch (DateTimeException e) {
@@ -426,6 +431,78 @@ public class Registro {
             pos += av.tamanioBloqueEn((int) pos);
         }
         return -1; // no hay más
+    }
+
+    // ------------------------------------------------------------------ buscar (con y sin índice)
+    // Las dos devuelven los offsets de los registros encontrados (la tabla los lee una página a la vez).
+    //   búsqueda exacta: valor, con desde y hasta en null
+    //   búsqueda por rango: desde y hasta (entran los dos extremos), con valor en null
+    // La GUI hace las dos cuando el campo tiene índice, para comparar sus métricas.
+
+    /** Con el índice: baja por el árbol B y lee cada registro que encontró. */
+    public static ArrayList<Integer> buscarConIndice(AvailList av, ArrayList<Field> campos, Indice ix,
+            Object valor, Object desde, Object hasta) throws IOException {
+        ix.arbol.resetMetricas();   // después se pregunta ix.arbol.getNodosVisitados()
+        ArrayList<Key> llaves = new ArrayList<>();
+        if (desde != null) {
+            llaves = ix.buscarRango(desde, hasta);
+        } else if (ix.unico) {
+            Key k = ix.buscar(valor);
+            if (k != null) {
+                llaves.add(k);
+            }
+        } else {
+            llaves = ix.buscarTodos(valor);
+        }
+
+        ArrayList<Integer> offsets = new ArrayList<>();
+        av.iniciarLote("r");   // el .dat queda abierto mientras se leen los registros
+        try {
+            for (Key k : llaves) {
+                leer(av, campos, k.getOffset());   // se lee cada registro encontrado (no se guarda)
+                offsets.add(k.getOffset());
+            }
+        } finally {
+            av.terminarLote();
+        }
+        return offsets;
+    }
+
+    /** Sin índice: recorre el archivo completo leyendo TODOS los registros activos. */
+    public static ArrayList<Integer> buscarSecuencial(AvailList av, ArrayList<Field> campos, int ci,
+            Object valor, Object desde, Object hasta) throws IOException {
+        Field campo = campos.get(ci);
+        // el rango se compara igual que en el árbol (con los bytes de la llave), así las dos
+        // búsquedas ordenan los valores de la misma forma
+        Key kDesde = null;
+        Key kHasta = null;
+        if (desde != null) {
+            kDesde = new Key(Key.valorABytes(desde, campo));
+            kHasta = new Key(Key.valorABytes(hasta, campo));
+        }
+
+        ArrayList<Integer> offsets = new ArrayList<>();
+        av.iniciarLote("r");   // el .dat queda abierto mientras se recorre
+        try {
+            for (int off = primerActivo(av); off != -1; off = siguienteActivo(av, off)) {
+                Object v = leer(av, campos, off).get(ci);
+                boolean coincide;
+                if (kDesde == null) {
+                    coincide = Objects.equals(v, valor);
+                } else if (v == null) {
+                    coincide = false;   // un campo vacío no entra en ningún rango
+                } else {
+                    Key k = new Key(Key.valorABytes(v, campo));
+                    coincide = k.compareTo(kDesde) >= 0 && k.compareTo(kHasta) <= 0;
+                }
+                if (coincide) {
+                    offsets.add(off);
+                }
+            }
+        } finally {
+            av.terminarLote();
+        }
+        return offsets;
     }
 
     /** Opción "Reconstruir índices": vacía los árboles y los rellena leyendo el archivo de datos. */

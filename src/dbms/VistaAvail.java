@@ -60,6 +60,7 @@ public class VistaAvail extends JPanel {
             lbl_info.setText("Política: " + (p >= 0 && p < POLITICAS.length ? POLITICAS[p] : "?")
                     + "  ·  " + huecos.size() + (huecos.size() == 1 ? " hueco" : " huecos")
                     + "  ·  " + libres + " bytes libres"
+                    + "  ·  hueco mínimo: " + avail.getTamMinHueco() + " bytes"
                     + (huecos.isEmpty() ? "  ·  la lista está vacía" : ""));
         } catch (IOException ex) {
             lbl_info.setText("No se pudo leer la avail list: " + ex.getMessage());

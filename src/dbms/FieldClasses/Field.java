@@ -18,7 +18,9 @@ public abstract class Field {
 
     // datos que NO serán escritos en encabezado !!
     private static final int FIXED_SIZE = 5 + MAX_NAME_BYTES;
-    public static final byte FILE_NAME_OFFSET = 27;
+    // firma 4 + versión 2 + tamaño encabezado 8 + política 1 + cabeza avail 4 + activos 4 + eliminados 4
+    // + tamaño mínimo de hueco 4 + bytes libres 4 = 35 (ver Header)
+    public static final byte FILE_NAME_OFFSET = 35;
     
     // datos escritos en encabezado !!
     protected byte indexable;
