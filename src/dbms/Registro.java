@@ -34,17 +34,17 @@ import java.util.Objects;
  */
 public class Registro {
 
-       //marcas de registro si es valido o no
+       //marcas de cada campo: 0 si está vacío, 1 si tiene valor
     private static final byte VACIO = 0;
     private static final byte PRESENTE = 1;
 
     private final ArrayList<Field> campos;//son los campos de la metadata
     private final ArrayList<Object> datos = new ArrayList<>();//los valores que tiene el registro
-    private int offset = -1; // posicion temporar del registro(se modifica al insertar)
+    private int offset = -1; // posición del registro en el .dat (-1 mientras no está guardado; se asigna al insertar o al leer)
 
     // ------------------------------------------------------------------ construcción
 
-    // Construye y valida un registro a partir de lo que escribió el usuario un texto por camp. 
+    // Construye y valida un registro a partir de lo que escribió el usuario (un texto por campo).
     public Registro(ArrayList<Field> campos, String[] textos, int posPrimaria) { 
         if (campos == null || textos == null || campos.size() != textos.length) {//revisa que sea un texto por campo
             throw new IllegalArgumentException("La cantidad de valores no coincide con la cantidad de campos.");
@@ -55,7 +55,7 @@ public class Registro {
         }
     }
 
-    private Registro(ArrayList<Field> campos) {//para crear un regisitro sin valores par llenarlo desdeBytes cuand se lee el archivo
+    private Registro(ArrayList<Field> campos) {//para crear un registro sin valores y llenarlo en desdeBytes cuando se lee el archivo
         this.campos = campos;
     }
 
@@ -65,9 +65,9 @@ public class Registro {
      * Texto -> valor. Si el texto está vacío:
      *  - llave primaria: error siempre (nunca se usa valor por defecto);
      *  - campo opcional: queda vacío (null);
-     *  - campo obligatorio: usa el valor por defecto si el campo tiene uno,  si no marca error.
+     *  - campo obligatorio: usa el valor por defecto si el campo tiene uno; si no, marca error.
      */
-    private static Object convertir(Field f, String texto, boolean esPrimaria) { // convierte el texto segun su tipo de camo
+    private static Object convertir(Field f, String texto, boolean esPrimaria) { // convierte el texto según el tipo de su campo
         String t = texto == null ? "" : texto.trim();
         if (t.isEmpty()) {
             if (esPrimaria) {
@@ -81,10 +81,10 @@ public class Registro {
             }
             throw new IllegalArgumentException("El campo \"" + f.getName() + "\" es obligatorio.");
         }
-        return parsear(f, t);//si el texto no esta vacio se convierte al tipo segun el campo
+        return parsear(f, t);//si el texto no está vacío se convierte al tipo según el campo
     }
 
-    //saber si un campo tiene valor por defecot
+    //saber si un campo tiene valor por defecto. OJO: has_dft() en true significa SIN valor por defecto, por eso se niega
     private static boolean tieneDefecto(Field f) {
         return !f.has_dft();
     }
@@ -95,14 +95,14 @@ public class Registro {
         if (t.isEmpty()) {
             throw new IllegalArgumentException("El campo \"" + f.getName() + "\" está vacío.");
         }
-        String nombre = f.getName();//daro solo para los mensajes de error
+        String nombre = f.getName();//dato solo para los mensajes de error
         try {
             if (f instanceof IntField) {
                 return Integer.valueOf(t);
             }
             if (f instanceof DecimalField) {
                 double d = Double.parseDouble(t.replace(',', '.'));//solo por si el usuario escribe , o .
-                if (Double.isNaN(d) || Double.isInfinite(d)) {// valida si si no es una indeterminacion o un numero nfiniteo
+                if (Double.isNaN(d) || Double.isInfinite(d)) {// rechaza NaN (indeterminación) e Infinity (número infinito)
                     throw new NumberFormatException();
                 }
                 return d;
@@ -119,7 +119,7 @@ public class Registro {
             }
             if (f instanceof DateField) {
                 String[] p = t.split("[/\\-|]");//separa usando / , - , | 
-                if (p.length != 3) {//que tenga si o si dia,mes,anio
+                if (p.length != 3) {//que tenga sí o sí día, mes y año
                     throw new IllegalArgumentException("\"" + nombre + "\" debe tener formato dd/mm/aaaa o aaaa-mm-dd.");
                 }
                 int d = Integer.parseInt(p[0].trim());//dia
@@ -133,7 +133,7 @@ public class Registro {
                 if (y < 1900 || y > 9999) {
                     throw new IllegalArgumentException("\"" + nombre + "\": el año debe estar entre 1900 y 9999.");
                 }
-                return LocalDate.of(y, m, d); // arma la fehca y si no existe lanza una exception
+                return LocalDate.of(y, m, d); // arma la fecha y si no existe lanza una excepción
             }
             if (f instanceof TextField) {
                 int max = ((TextField) f).getMax_size() - Short.MIN_VALUE; // se guarda con desplazamiento
@@ -158,7 +158,7 @@ public class Registro {
         throw new IllegalArgumentException("Tipo de campo desconocido en \"" + nombre + "\".");
     }
 
-    private static Object valorPorDefecto(Field f) { // devuelve el valor por defecto del camo con el tipo de daro que le corresponde
+    private static Object valorPorDefecto(Field f) { // devuelve el valor por defecto del campo con el tipo de dato que le corresponde
         if (f instanceof IntField int_f) {
             return int_f.getDft_data();
         }
@@ -199,7 +199,7 @@ public class Registro {
         return total;
     }
 
-    //convierte los datos a bytes(para escribirlo), solo los dartos, el tamnio y demas se encarga la availist
+    //convierte los datos a bytes (para escribirlos), solo los datos; del tamaño y lo demás se encarga la avail list
     public byte[] aBytes() {
         ByteBuffer bb = ByteBuffer.allocate(tamanioCuerpo());
         for (Object v : datos) {
@@ -228,7 +228,7 @@ public class Registro {
         return bb.array();
     }
 
-    //crea el registro leyendo los bytes extraidos  del archivo
+    //crea el registro leyendo los bytes extraídos del archivo
     public static Registro desdeBytes(ArrayList<Field> campos, byte[] cuerpo) {
         Registro r = new Registro(campos);
         ByteBuffer bb = ByteBuffer.wrap(cuerpo);
@@ -254,7 +254,7 @@ public class Registro {
                     int y = bb.getShort();
                     r.datos.add(LocalDate.of(y, m, d));
                 } else {
-                    int largo = bb.getShort() & 0xFFFF; // 2 bytes del largo y  & 0xFFFF lo lee sin signo (hasta 65535)
+                    int largo = bb.getShort() & 0xFFFF; // 2 bytes del largo y & 0xFFFF lo lee sin signo (hasta 65535)
                     byte[] s = new byte[largo];
                     bb.get(s);
                     r.datos.add(new String(s, StandardCharsets.UTF_8));//convertirlo a string y agregarlo
@@ -276,7 +276,7 @@ public class Registro {
         return offset;
     }
 
-    // Un texto por campo, listo para mostrar en una tabla si es vacío = "". 
+    // Un texto por campo, listo para mostrar en una tabla (si está vacío = "").
     public String[] comoTextos() {
         String[] s = new String[datos.size()];
         for (int i = 0; i < s.length; i++) {
@@ -303,12 +303,12 @@ public class Registro {
     // ------------------------------------------------------------------ operaciones
 
     /**
-     * Introducir: valida valor unicos, escribe el bloque (hueco de la avail list o final del archivo)
+     * Introducir: valida los valores únicos, escribe el bloque (hueco de la avail list o final del archivo)
      * e inserta la llave en TODOS los índices y devuelve el offset donde quedó
      * @throws IllegalArgumentException llave primaria/única repetida o vacía 
      */
     public int insertar(AvailList av, ArrayList<Indice> indices) throws IOException {
-        for (Indice ix : indices) {//revisaer cada indice
+        for (Indice ix : indices) {//revisar cada índice
             Object v = datos.get(ix.campo);
             if (v == null) {
                 if (ix.primaria) {
@@ -316,22 +316,22 @@ public class Registro {
                 }
                 continue;
             }
-            if (ix.unico && ix.buscar(v) != null) {//busca si existe en el arbol
+            if (ix.unico && ix.buscar(v) != null) {//busca si ya existe en el árbol
                 throw new IllegalArgumentException("Ya existe un registro con "
                         + ix.field.getName() + " = " + formatear(v) + "."); // muestra que campo y que valor se repite
             }
         }
 
-        int off = av.guardarRegistro(aBytes());//la availist escirbe el registro en el hueco y devuelve su offset
-        try {//si falla al insertar indices deshace los cambios
-            for (Indice ix : indices) {//agrega la llave del registro en cada indice
+        int off = av.guardarRegistro(aBytes());//la avail list escribe el registro en un hueco (o al final del archivo) y devuelve su offset
+        try {//si falla al insertar en los índices deshace los cambios
+            for (Indice ix : indices) {//agrega la llave del registro en cada índice
                 Object v = datos.get(ix.campo);
                 if (v != null) {
-                    ix.arbol.insert(ix.llave(v, off));//inserta al arbol la llave
+                    ix.arbol.insert(ix.llave(v, off));//inserta la llave en el árbol
                 }
             }
         } catch (RuntimeException e) {
-            av.liberar(off); // si falla ingresar un indice elimina el registro escrito
+            av.liberar(off); // si falla ingresar en un índice, libera el registro escrito (su espacio vuelve a la avail list)
             throw e;
         }
         this.offset = off;
@@ -351,7 +351,7 @@ public class Registro {
    
      */
     public int modificar(AvailList av, ArrayList<Indice> indices, Registro viejo) throws IOException {
-        for (Indice ix : indices) {//validar indices
+        for (Indice ix : indices) {//validar índices
             Object v = datos.get(ix.campo);
             if (v == null) {
                 if (ix.primaria) {
@@ -366,16 +366,16 @@ public class Registro {
             }
         }
 
-        int off = av.reescribirRegistro(viejo.offset, aBytes()); // lo escribe en el mismo lugar si alcanza y sino lo mueve a un hueco o al final
+        int off = av.reescribirRegistro(viejo.offset, aBytes()); // lo escribe en el mismo lugar si alcanza y si no, lo mueve a un hueco o al final
 
-        for (Indice ix : indices) {//acctualiza los indices
+        for (Indice ix : indices) {//actualiza los índices
             Object antes = viejo.datos.get(ix.campo);
             Object ahora = datos.get(ix.campo);
             boolean mismoValor = Objects.equals(antes, ahora);
             if (mismoValor && off == viejo.offset) {
                 continue;// para este índice no cambió nada
             }
-            if (mismoValor && ix.unico && ahora != null) { // mismo valor pero el registro se movio
+            if (mismoValor && ix.unico && ahora != null) { // mismo valor pero el registro se movió (en un índice único)
                 ix.arbol.actualizarOffset(ix.llave(ahora, off), off);//solo cambia el offset guardado en la llave
                 continue;
             }
@@ -383,11 +383,11 @@ public class Registro {
                 ix.arbol.delete(ix.llave(antes, viejo.offset));//se borra la llave vieja 
             }
             if (ahora != null) {//si hay un valor ahora
-                ix.arbol.insert(ix.llave(ahora, off));//se inserta la llalve nueva
+                ix.arbol.insert(ix.llave(ahora, off));//se inserta la llave nueva
             }
         }
         this.offset = off;
-        return off; // devuelve el offset si no se movio
+        return off; // devuelve el offset donde quedó (el mismo si no se movió, el nuevo si se movió)
     }
 
     // Lee el registro activo que empieza en offset. 
@@ -404,14 +404,14 @@ public class Registro {
      */
     public static Registro eliminar(AvailList av, ArrayList<Field> campos, ArrayList<Indice> indices, int offset) throws IOException {
         Registro r = leer(av, campos, offset); // valida que sea un registro activo
-        for (Indice ix : indices) {//recorre cada indice
+        for (Indice ix : indices) {//recorre cada índice
             Object v = r.datos.get(ix.campo);
             if (v != null) {
                 ix.arbol.delete(ix.llave(v, offset));
             }
         }
-        av.liberar(offset);//marca el bloqeu como hueco
-        return r;//devuelve el rrn 
+        av.liberar(offset);//marca el bloque como hueco y lo agrega a la avail list
+        return r;//devuelve el registro borrado
     }
 
     // ------------------------------------------------------------------ recorrido secuencial (listar / buscar sin índice)
@@ -420,11 +420,11 @@ public class Registro {
         return avanzar(av, av.inicioRegistros());
     }
 
-    public static int siguienteActivo(AvailList av, int offset) throws IOException {//devuelce el offset del siguiente archivo
+    public static int siguienteActivo(AvailList av, int offset) throws IOException {//devuelve el offset del siguiente registro activo
         return avanzar(av, (long) offset + av.tamanioBloqueEn(offset));
     }
 
-        //salra los huecos hasta encontrrar un registro activo
+        //salta los huecos hasta encontrar un registro activo
     private static int avanzar(AvailList av, long pos) throws IOException {
         long fin = av.longitudArchivo();
         while (pos < fin) {
@@ -446,16 +446,16 @@ public class Registro {
     // Con el índice: baja por el árbol B y lee cada registro que encontró
     public static ArrayList<Integer> buscarConIndice(AvailList av, ArrayList<Field> campos, Indice ix,
             Object valor, Object desde, Object hasta) throws IOException {
-        ix.arbol.resetMetricas();// después se pregunta ix.arbol.getNodosVisitados() one el contador en 0 de nodos visitados
+        ix.arbol.resetMetricas();// pone en 0 el contador de nodos visitados (después se pregunta con ix.arbol.getNodosVisitados())
         ArrayList<Key> llaves = new ArrayList<>();//las llaves que encuentre
         if (desde != null) {
-            llaves = ix.buscarRango(desde, hasta);//baja al inicio del rango y recorre en orden hasta eel final
+            llaves = ix.buscarRango(desde, hasta);//baja al inicio del rango y recorre en orden hasta el final
         } else if (ix.unico) {
-            Key k = ix.buscar(valor);//busqueda excata
+            Key k = ix.buscar(valor);//búsqueda exacta en un índice único
             if (k != null) {
                 llaves.add(k);
             }
-        } else { //busqueda exacra en un indece no unico
+        } else { //búsqueda exacta en un índice no único
             llaves = ix.buscarTodos(valor);
         }
 
@@ -466,7 +466,7 @@ public class Registro {
                 leer(av, campos, k.getOffset());   // se lee cada registro encontrado (no se guarda)
                 offsets.add(k.getOffset());
             }
-        } finally { // cierra el archivo auqnue haya error
+        } finally { // cierra el archivo aunque haya error
             av.terminarLote();
         }
         return offsets;
@@ -481,21 +481,21 @@ public class Registro {
         Key kDesde = null;
         Key kHasta = null;
         if (desde != null) {
-            kDesde = new Key(Key.valorABytes(desde, campo));//convierte el inicio(linea de abajo final) a los bytes que se comparan
+            kDesde = new Key(Key.valorABytes(desde, campo));//convierte el inicio (y en la línea de abajo el final) a los bytes que se comparan
             kHasta = new Key(Key.valorABytes(hasta, campo));
         }
 
         ArrayList<Integer> offsets = new ArrayList<>();
         av.iniciarLote("r");   // el .dat queda abierto mientras se recorre
         try {
-            for (int off = primerActivo(av); off != -1; off = siguienteActivo(av, off)) {//recorre todos los registros
+            for (int off = primerActivo(av); off != -1; off = siguienteActivo(av, off)) {//recorre todos los registros activos
                 Object v = leer(av, campos, off).get(ci);
                 boolean coincide;
                 if (kDesde == null) {//busqueda exacta
                     coincide = Objects.equals(v, valor);
-                } else if (v == null) {//busqueda por rando y el campo esta vacio
+                } else if (v == null) {//búsqueda por rango y el campo está vacío
                     coincide = false;// un campo vacío no entra en ningún rango
-                } else {//busqueda por rando y tiene un valor
+                } else {//búsqueda por rango y el campo tiene un valor
                     Key k = new Key(Key.valorABytes(v, campo));
                     coincide = k.compareTo(kDesde) >= 0 && k.compareTo(kHasta) <= 0;
                 }
@@ -521,12 +521,12 @@ public class Registro {
             while (off != -1) {
                 Registro r = leer(av, campos, off);
                 for (Indice ix : indices) {
-                    Object v = r.datos.get(ix.campo);//valor del cmpo de ese indice
+                    Object v = r.datos.get(ix.campo);//valor del campo de ese índice
                     if (v != null) {//si no esta vacio
                         ix.arbol.insert(ix.llave(v, off));//inserta la llave con el offset actual
                     }
                 }
-                off = siguienteActivo(av, off);//pasa al sigueinte archivo
+                off = siguienteActivo(av, off);//pasa al siguiente registro activo
             }
         } finally {
             av.terminarLote();//cierra el archivo
@@ -534,15 +534,15 @@ public class Registro {
     }
 
     /**
-     * Verificar integridad hace que cada llave de cada índice tiene que apuntar a un registro ACTIVO que tenga
+     * Verificar integridad: revisa que cada llave de cada índice apunte a un registro ACTIVO que tenga
      * ese mismo valor, y cada registro activo con valor en el campo tiene que tener su llave (se cuentan).
-     * Devuelve los problemas encontrados como maximo 20; vacía = los índices están bien.
+     * Devuelve los problemas encontrados (como máximo 20); vacía = los índices están bien.
      * leidos[0] termina con cuántos registros se leyeron del disco.
      */
     public static ArrayList<String> verificarIndices(AvailList av, ArrayList<Field> campos,
-            ArrayList<Indice> indices, int[] leidos) throws IOException {//leido dwvuelve cuantos registros se leyeron
+            ArrayList<Indice> indices, int[] leidos) throws IOException {//leidos devuelve cuántos registros se leyeron
         ArrayList<String> problemas = new ArrayList<>();
-        int[] conValor = new int[indices.size()];//por cada indice cauntos registros activos tiene
+        int[] conValor = new int[indices.size()];//por cada índice: cuántos registros activos tienen valor en su campo
         av.iniciarLote("r");   // se lee todo el archivo: queda abierto hasta terminar
         try {
             // 1. un recorrido: cuántos registros activos tienen valor en el campo de cada índice
@@ -551,29 +551,29 @@ public class Registro {
                 leidos[0]++;
                 for (int i = 0; i < indices.size(); i++) {
                     if (r.datos.get(indices.get(i).campo) != null) {
-                        conValor[i]++;//ese indic ebe tener una llave para el registo 
+                        conValor[i]++;//ese índice debe tener una llave para este registro
                     }
                 }
             }
             // 2. cada llave de cada índice el registro de su offset tiene que estar activo y tener ese valor
-            for (int i = 0; i < indices.size(); i++) {//por cad indice
+            for (int i = 0; i < indices.size(); i++) {//por cada índice
                 Indice ix = indices.get(i);
                 ArrayList<Key> llaves = ix.arbol.todas();//todas las llaves
-                if (llaves.size() != conValor[i]) { //si la cantidad de llave sno coinside con la de registros con valor
+                if (llaves.size() != conValor[i]) { //si la cantidad de llaves no coincide con la de registros con valor
                     agregarProblema(problemas, "Índice " + ix.nombre + ": tiene " + llaves.size() + " llaves y hay "
                             + conValor[i] + " registros activos con valor en ese campo.");
                 }
                 for (Key k : llaves) {
                     int off = k.getOffset();//offset al que apunta
                     try {
-                        if (!av.esActivo(off)) {//validacion qu sea una registro existente
+                        if (!av.esActivo(off)) {//validación: que en ese offset haya un registro activo (no un hueco)
                             agregarProblema(problemas, "Índice " + ix.nombre + ": una llave apunta al offset " + off
                                     + ", que no es un registro activo.");
                             continue;
                         }
                         Object v = leer(av, campos, off).get(ix.campo);//lee registro y toma el valor
                         leidos[0]++;
-                        if (v == null || ix.llave(v, off).compareTo(k) != 0) {//el registor no teien valor o su llave no es igual a del indice
+                        if (v == null || ix.llave(v, off).compareTo(k) != 0) {//el registro no tiene valor o su llave no es igual a la del índice
                             agregarProblema(problemas, "Índice " + ix.nombre + ": una llave apunta al offset " + off
                                     + ", pero ese registro tiene " + ix.field.getName() + " = " + formatear(v) + ".");
                         }
@@ -584,12 +584,12 @@ public class Registro {
                 }
             }
         } finally {
-            av.terminarLote();//cierra el archiv
+            av.terminarLote();//cierra el archivo
         }
         return problemas;
     }
 
-        //solo agrega un problema segun el texto que s eande
+        //agrega un problema a la lista sin pasar de 20
     private static void agregarProblema(ArrayList<String> problemas, String problema) {
         if (problemas.size() < 20) {
             problemas.add(problema);
@@ -614,7 +614,7 @@ public class Registro {
                 Registro r = leer(av, campos, off);
                 Object v = r.datos.get(ix.campo);
                 // insert devuelve false si la llave ya estaba (solo pasa en un índice único)
-                if (v != null && !ix.arbol.insert(ix.llave(v, off))) {//si tiene un valor inserta su llave, si es fall agrega a repetidos
+                if (v != null && !ix.arbol.insert(ix.llave(v, off))) {//si tiene un valor inserta su llave; si insert devuelve false (repetido) lo agrega a repetidos
                     if (repetidos.size() == 20) {
                         repetidos.add("... y más");
                         break;
