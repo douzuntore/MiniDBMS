@@ -244,10 +244,10 @@ public class VistaCruce extends JPanel {
     private String resumen() {
         LlavesForaneas.Relacion r = cruce.relacion;
         return String.format("<html>%sRelación %s · %,d filas · %,d registros de %s leídos · %,d búsquedas en el índice de %s.%s%s"
-                + " (%,d nodos visitados) · %,d sin coincidencia · %.2f s</html>",
+                + " (%,d nodos visitados) · %,d sin coincidencia · %s</html>",
                 indiceCreado, r.tipo, cruce.cantidadFilas(), cruce.leidosA, r.archivoA, cruce.busquedas, r.archivoB, r.campoB,
                 cruce.indiceTemporal ? " (temporal, no tenía índice)" : "", cruce.nodosVisitados,
-                cruce.sinCoincidencia, cruce.nanos / 1e9);
+                cruce.sinCoincidencia, Functions.tiempo(cruce.nanos / 1e6));
     }
 
     private void irA(int p) {
@@ -328,7 +328,7 @@ public class VistaCruce extends JPanel {
             double ms = (System.nanoTime() - t0) / 1e6;
             String texto = "Filas exportadas: " + n + "\n"
                     + "Archivo: " + destino.getAbsolutePath() + "\n"
-                    + "Tiempo: " + String.format("%.2f", ms) + " ms";
+                    + "Tiempo: " + Functions.tiempo(ms);
             if (xml) {
                 String error = Exportacion.validarXml(destino, xsd);
                 texto += "\n\nEsquema: " + xsd.getAbsolutePath() + "\n"

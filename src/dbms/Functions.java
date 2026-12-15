@@ -216,4 +216,9 @@ public class Functions {
         }
     }
     
+    // Tiempo de una operación en milisegundos y en segundos, por ejemplo "560.00 ms (0.560 s)"
+    static String tiempo(double ms) {
+        return String.format("%.2f ms (%.3f s)", ms, ms / 1000);
+    }
+
 }

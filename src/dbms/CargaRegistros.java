@@ -97,7 +97,7 @@ public class CargaRegistros {
         String t = "Archivo: " + nombreOrigen + "\n"
                 + "Registros insertados: " + insertados + "\n"
                 + "Filas rechazadas: " + rechazados + "\n"
-                + "Tiempo: " + String.format("%.2f", ms / 1000) + " s\n";
+                + "Tiempo: " + Functions.tiempo(ms) + "\n";
         if (detenido != null) {
             t += "\nLa carga se detuvo: " + detenido + "\n";
         }

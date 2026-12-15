@@ -1905,7 +1905,7 @@ public class GUI extends javax.swing.JFrame {
             double ms = (System.nanoTime() - t0) / 1e6;
             String texto = "Registros exportados: " + n + "\n"
                     + "Archivo: " + destino.getAbsolutePath() + "\n"
-                    + "Tiempo: " + String.format("%.2f", ms) + " ms";
+                    + "Tiempo: " + Functions.tiempo(ms);
             if (xml) {
                 String error = Exportacion.validarXml(destino, xsd);
                 texto += "\n\nEsquema: " + xsd.getAbsolutePath() + "\n"
@@ -2440,7 +2440,7 @@ public class GUI extends javax.swing.JFrame {
                         + "Resultados: " + sinIndice.size() + "\n"
                         + "Registros leídos del disco: " + avail.getCantidadRegistros() + "\n"
                         + "Nodos del árbol visitados: 0\n"
-                        + "Tiempo: " + String.format("%.2f", ms) + " ms";
+                        + "Tiempo: " + Functions.tiempo(ms);
             }
             iniciosPagina.clear();
             paginaActual = 0;
@@ -2464,6 +2464,7 @@ public class GUI extends javax.swing.JFrame {
                 + String.format("%-28s%14d%14d%n", "Registros leídos del disco", leidosCon, leidosSin)
                 + String.format("%-28s%14d%14d%n", "Nodos del árbol visitados", nodos, 0)
                 + String.format("%-28s%14.2f%14.2f%n", "Tiempo (ms)", msCon, msSin)
+                + String.format("%-28s%14.3f%14.3f%n", "Tiempo (s)", msCon / 1000, msSin / 1000)
                 + "\n";
         if (leidosCon == 0) {
             t += "Con índice no tuvo que leer ningún registro; sin índice leyó " + leidosSin + ".";
@@ -2499,7 +2500,7 @@ public class GUI extends javax.swing.JFrame {
                 + "Registros leídos del disco: " + leidos + "\n"
                 + "Nodos del árbol visitados: " + nodos + " (en " + indices.size()
                 + (indices.size() == 1 ? " índice)" : " índices)") + "\n"
-                + "Tiempo: " + String.format("%.2f", ms) + " ms";
+                + "Tiempo: " + Functions.tiempo(ms);
     }
 
     private void abrirArchivo(File file) {
@@ -2774,7 +2775,7 @@ public class GUI extends javax.swing.JFrame {
                         + "\" listo (orden " + nuevo.orden + ", " + nuevo.arbol.getCantidad() + " llaves).\n\n"
                         + "Registros leídos del disco: " + avail.getCantidadRegistros() + "\n"
                         + "Nodos del árbol visitados: " + nuevo.arbol.getNodosVisitados() + "\n"
-                        + "Tiempo: " + String.format("%.2f", ms) + " ms");
+                        + "Tiempo: " + Functions.tiempo(ms));
             }
         } catch (IOException | RuntimeException ex) {
             aviso("No se pudo cambiar el índice: " + ex.getMessage());
@@ -3013,7 +3014,7 @@ public class GUI extends javax.swing.JFrame {
                     + "Ahora cada nodo tiene como máximo " + orden + " hijos y " + (orden - 1) + " llaves.\n\n"
                     + "Registros leídos del disco: " + avail.getCantidadRegistros() + "\n"
                     + "Nodos del árbol visitados: " + nuevo.arbol.getNodosVisitados() + "\n"
-                    + "Tiempo: " + String.format("%.2f", ms) + " ms");
+                    + "Tiempo: " + Functions.tiempo(ms));
         } catch (IOException | RuntimeException ex) {
             aviso("No se pudo cambiar el orden: " + ex.getMessage());
         }
@@ -3058,7 +3059,8 @@ public class GUI extends javax.swing.JFrame {
                     + String.format("%-28s%14s%14s%n", "", "Verificar", "Reconstruir")
                     + String.format("%-28s%14d%14d%n", "Registros leídos del disco", leidos[0], avail.getCantidadRegistros())
                     + String.format("%-28s%14d%14d%n", "Nodos del árbol visitados", nodosVerificar, nodosReconstruir)
-                    + String.format("%-28s%14.2f%14.2f%n", "Tiempo (ms)", msVerificar, msReconstruir);
+                    + String.format("%-28s%14.2f%14.2f%n", "Tiempo (ms)", msVerificar, msReconstruir)
+                    + String.format("%-28s%14.3f%14.3f%n", "Tiempo (s)", msVerificar / 1000, msReconstruir / 1000);
             mostrarTexto("Reconstruir índices y verificar", texto);
         } catch (IOException | RuntimeException ex) {
             aviso("No se pudieron reconstruir los índices: " + ex.getMessage());
