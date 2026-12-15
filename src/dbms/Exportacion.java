@@ -25,6 +25,7 @@ import org.xml.sax.SAXParseException;
 
  Qué se exporta: offsets == null es el archivo completo (en el orden en que están en disco);
  si no, solo esos registros (por ejemplo, el resultado de una búsqueda).
+ El resultado de un cruce se exporta con cruceAJson / cruceAXml (más abajo).
 
  JSON: [ {"VueloID": 1, "FechaSalida": "2026-12-14", "Cancelado": false, "Observaciones": null}, ... ]
        (el mismo formato que acepta "Cargar registros de prueba")
@@ -52,22 +53,26 @@ public class Exportacion {
             int off = primero(av, offsets);
             while (off != -1) {
                 Registro r = Registro.leer(av, campos, off);
-                w.write(n == 0 ? "\n  {" : ",\n  {");
-                for (int i = 0; i < campos.size(); i++) {
-                    if (i > 0) {
-                        w.write(", ");
-                    }
-                    w.write(textoJson(campos.get(i).getName()));
-                    w.write(": ");
-                    w.write(valorJson(r.get(i)));
-                }
-                w.write("}");
+                w.write(n == 0 ? "\n  " : ",\n  ");
+                w.write(objetoJson(r, campos));
                 n++;
                 off = siguiente(av, offsets, off, n);
             }
             w.write(n == 0 ? "]\n" : "\n]\n");
         }
         return n;
+    }
+
+    // {"Campo": valor, ...} de un registro
+    private static String objetoJson(Registro r, ArrayList<Field> campos) {
+        StringBuilder sb = new StringBuilder("{");
+        for (int i = 0; i < campos.size(); i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append(textoJson(campos.get(i).getName())).append(": ").append(valorJson(r.get(i)));
+        }
+        return sb.append("}").toString();
     }
 
     private static String valorJson(Object v) {
@@ -129,12 +134,7 @@ public class Exportacion {
             while (off != -1) {
                 Registro r = Registro.leer(av, campos, off);
                 w.write("  <registro>\n");
-                for (int i = 0; i < campos.size(); i++) {
-                    Object v = r.get(i);
-                    if (v != null) {
-                        w.write("    <" + etiquetas[i] + ">" + textoXml(String.valueOf(v)) + "</" + etiquetas[i] + ">\n");
-                    }
-                }
+                escribirCamposXml(w, "    ", r, etiquetas);
                 w.write("  </registro>\n");
                 n++;
                 off = siguiente(av, offsets, off, n);
@@ -142,6 +142,16 @@ public class Exportacion {
             w.write("</" + raiz + ">\n");
         }
         return n;
+    }
+
+    // un elemento por cada campo con valor (los vacíos no se escriben)
+    private static void escribirCamposXml(BufferedWriter w, String sangria, Registro r, String[] etiquetas) throws IOException {
+        for (int i = 0; i < etiquetas.length; i++) {
+            Object v = r.get(i);
+            if (v != null) {
+                w.write(sangria + "<" + etiquetas[i] + ">" + textoXml(String.valueOf(v)) + "</" + etiquetas[i] + ">\n");
+            }
+        }
     }
 
     // El XSD sale de la metadata: un elemento por campo, con su tipo; los opcionales pueden faltar.
@@ -156,20 +166,7 @@ public class Exportacion {
             w.write("        <xs:element name=\"registro\" minOccurs=\"0\" maxOccurs=\"unbounded\">\n");
             w.write("          <xs:complexType>\n");
             w.write("            <xs:sequence>\n");
-            for (int i = 0; i < campos.size(); i++) {
-                Field f = campos.get(i);
-                String minimo = f.isOpcional() ? " minOccurs=\"0\"" : "";
-                if (f instanceof TextField) {
-                    int max = ((TextField) f).getMax_size() - Short.MIN_VALUE;   // se guarda con desplazamiento
-                    w.write("              <xs:element name=\"" + etiquetas[i] + "\"" + minimo + ">\n");
-                    w.write("                <xs:simpleType>\n");
-                    w.write("                  <xs:restriction base=\"xs:string\"><xs:maxLength value=\"" + max + "\"/></xs:restriction>\n");
-                    w.write("                </xs:simpleType>\n");
-                    w.write("              </xs:element>\n");
-                } else {
-                    w.write("              <xs:element name=\"" + etiquetas[i] + "\" type=\"" + tipoXsd(f) + "\"" + minimo + "/>\n");
-                }
-            }
+            escribirCamposXsd(w, "              ", etiquetas, campos);
             w.write("            </xs:sequence>\n");
             w.write("          </xs:complexType>\n");
             w.write("        </xs:element>\n");
@@ -184,6 +181,131 @@ public class Exportacion {
             w.write("  </xs:element>\n");
             w.write("</xs:schema>\n");
         }
+    }
+
+    // la declaración de cada campo: su tipo (el texto con su longitud máxima); los opcionales pueden faltar
+    private static void escribirCamposXsd(BufferedWriter w, String sangria, String[] etiquetas, ArrayList<Field> campos) throws IOException {
+        for (int i = 0; i < campos.size(); i++) {
+            Field f = campos.get(i);
+            String minimo = f.isOpcional() ? " minOccurs=\"0\"" : "";
+            if (f instanceof TextField) {
+                int max = ((TextField) f).getMax_size() - Short.MIN_VALUE;   // se guarda con desplazamiento
+                w.write(sangria + "<xs:element name=\"" + etiquetas[i] + "\"" + minimo + ">\n");
+                w.write(sangria + "  <xs:simpleType>\n");
+                w.write(sangria + "    <xs:restriction base=\"xs:string\"><xs:maxLength value=\"" + max + "\"/></xs:restriction>\n");
+                w.write(sangria + "  </xs:simpleType>\n");
+                w.write(sangria + "</xs:element>\n");
+            } else {
+                w.write(sangria + "<xs:element name=\"" + etiquetas[i] + "\" type=\"" + tipoXsd(f) + "\"" + minimo + "/>\n");
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ resultado de un cruce
+    // Cada fila del cruce son dos registros: el del primer archivo y el que le corresponde en el segundo
+    // (o ninguno, si se pidieron también los que no tienen coincidencia). Se leen de a uno, en flujo:
+    // el cruce solo guarda los offsets de cada pareja.
+    //   JSON: [ {"Reservas": {...campos...}, "Vuelos": {...campos...}}, {"Reservas": {...}, "Vuelos": null}, ... ]
+    //   XML:  <Cruce><fila><Reservas>...</Reservas><Vuelos>...</Vuelos></fila>...</Cruce>
+    //         una fila sin coincidencia no trae el elemento del segundo archivo (en el XSD: minOccurs="0")
+
+    public static int cruceAJson(File destino, LlavesForaneas.Cruce c) throws IOException {
+        String[] nombres = nombresCruce(c, false);
+        AvailList avA = new AvailList(c.datA);
+        AvailList avB = new AvailList(c.datB);
+        avA.iniciarLote("r");   // los dos .dat quedan abiertos mientras se exporta
+        avB.iniciarLote("r");
+        try (BufferedWriter w = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(destino), StandardCharsets.UTF_8))) {
+            w.write("[");
+            for (int i = 0; i < c.filas.size(); i++) {
+                int[] par = c.filas.get(i);
+                w.write(i == 0 ? "\n  {" : ",\n  {");
+                w.write(textoJson(nombres[0]) + ": " + objetoJson(Registro.leer(avA, c.camposA, par[0]), c.camposA));
+                w.write(", " + textoJson(nombres[1]) + ": "
+                        + (par[1] < 0 ? "null" : objetoJson(Registro.leer(avB, c.camposB, par[1]), c.camposB)));
+                w.write("}");
+            }
+            w.write(c.filas.isEmpty() ? "]\n" : "\n]\n");
+        } finally {
+            avA.terminarLote();
+            avB.terminarLote();
+        }
+        return c.filas.size();
+    }
+
+    public static int cruceAXml(File xml, File xsd, LlavesForaneas.Cruce c) throws IOException {
+        String[] nombres = nombresCruce(c, true);
+        String[] etiquetasA = etiquetas(c.camposA);
+        String[] etiquetasB = etiquetas(c.camposB);
+        escribirXsdCruce(xsd, nombres, etiquetasA, c.camposA, etiquetasB, c.camposB);
+
+        AvailList avA = new AvailList(c.datA);
+        AvailList avB = new AvailList(c.datB);
+        avA.iniciarLote("r");
+        avB.iniciarLote("r");
+        try (BufferedWriter w = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(xml), StandardCharsets.UTF_8))) {
+            w.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+            w.write("<Cruce xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\""
+                    + textoXml(xsd.getName()) + "\">\n");
+            for (int[] par : c.filas) {
+                w.write("  <fila>\n");
+                w.write("    <" + nombres[0] + ">\n");
+                escribirCamposXml(w, "      ", Registro.leer(avA, c.camposA, par[0]), etiquetasA);
+                w.write("    </" + nombres[0] + ">\n");
+                if (par[1] >= 0) {
+                    w.write("    <" + nombres[1] + ">\n");
+                    escribirCamposXml(w, "      ", Registro.leer(avB, c.camposB, par[1]), etiquetasB);
+                    w.write("    </" + nombres[1] + ">\n");
+                }
+                w.write("  </fila>\n");
+            }
+            w.write("</Cruce>\n");
+        } finally {
+            avA.terminarLote();
+            avB.terminarLote();
+        }
+        return c.filas.size();
+    }
+
+    private static void escribirXsdCruce(File xsd, String[] nombres, String[] etiquetasA, ArrayList<Field> camposA,
+            String[] etiquetasB, ArrayList<Field> camposB) throws IOException {
+        try (BufferedWriter w = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(xsd), StandardCharsets.UTF_8))) {
+            w.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+            w.write("<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">\n");
+            w.write("  <xs:element name=\"Cruce\">\n");
+            w.write("    <xs:complexType>\n");
+            w.write("      <xs:sequence>\n");
+            w.write("        <xs:element name=\"fila\" minOccurs=\"0\" maxOccurs=\"unbounded\">\n");
+            w.write("          <xs:complexType>\n");
+            w.write("            <xs:sequence>\n");
+            for (int k = 0; k < 2; k++) {
+                // el segundo archivo puede faltar: fila sin coincidencia
+                w.write("              <xs:element name=\"" + nombres[k] + "\"" + (k == 1 ? " minOccurs=\"0\"" : "") + ">\n");
+                w.write("                <xs:complexType>\n");
+                w.write("                  <xs:sequence>\n");
+                escribirCamposXsd(w, "                    ", k == 0 ? etiquetasA : etiquetasB, k == 0 ? camposA : camposB);
+                w.write("                  </xs:sequence>\n");
+                w.write("                </xs:complexType>\n");
+                w.write("              </xs:element>\n");
+            }
+            w.write("            </xs:sequence>\n");
+            w.write("          </xs:complexType>\n");
+            w.write("        </xs:element>\n");
+            w.write("      </xs:sequence>\n");
+            w.write("    </xs:complexType>\n");
+            w.write("  </xs:element>\n");
+            w.write("</xs:schema>\n");
+        }
+    }
+
+    // el nombre de cada archivo en el resultado; si se cruza un archivo consigo mismo, el segundo lleva "_2"
+    private static String[] nombresCruce(LlavesForaneas.Cruce c, boolean xml) {
+        String a = xml ? nombreXml(c.relacion.archivoA) : c.relacion.archivoA;
+        String b = xml ? nombreXml(c.relacion.archivoB) : c.relacion.archivoB;
+        if (a.equalsIgnoreCase(b)) {
+            b = b + "_2";
+        }
+        return new String[]{a, b};
     }
 
     private static String tipoXsd(Field f) {

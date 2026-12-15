@@ -70,16 +70,23 @@ public class Functions {
             ByteBuffer bb = ByteBuffer.allocate(Short.BYTES);
             fc.read(bb, position);
             bb.rewind();
-            position += bb.getShort() - Short.MIN_VALUE + Short.BYTES;
+            int largo_nombre = bb.getShort() - Short.MIN_VALUE;
+            // nombre del archivo (sin .dat): con él se arma el nombre del archivo de índice de cada campo
+            ByteBuffer nombre_bb = ByteBuffer.allocate(largo_nombre);
+            fc.read(nombre_bb, position + Short.BYTES);
+            String nombre_archivo = new String(nombre_bb.array(), StandardCharsets.UTF_8);
+            position += largo_nombre + Short.BYTES;
             //
-            
+
             // escritura de número de campos
             fc.write(
                     ByteBuffer.allocate(1).put((byte)(fields.length + Byte.MIN_VALUE)).rewind(), position
             );
             position++;
-            
+
             for (int i = 0; i < fields.length; i++) {
+                // el archivo de índice del campo en la posición i (el que usa si tiene índice)
+                fields[i].setArchivoIndice(nombre_archivo + ".i" + i + ".arbol");
                 ByteBuffer[] field_bb = fields[i].wrapFieldData();
                 
                 // seek & escritura
@@ -151,6 +158,12 @@ public class Functions {
                 bb.get(string_buffer);
                 String name = new String(string_buffer, StandardCharsets.UTF_8);
                 bb.position(bb.position() + (Field.MAX_NAME_BYTES - field_name_size));
+                // orden del árbol B de su índice y nombre de su archivo de índice
+                byte orden_indice = bb.get();
+                int largo_archivo = bb.getShort() - Short.MIN_VALUE;
+                byte[] archivo_buffer = new byte[largo_archivo];
+                bb.get(archivo_buffer);
+                String archivo_indice = new String(archivo_buffer, StandardCharsets.UTF_8);
                 // tipo de dato
                 byte type = bb.get();
                 
@@ -190,6 +203,8 @@ public class Functions {
                 new_field.set_if_dft(has_dft);
                 new_field.setForaneous(foraneous);
                 new_field.setIndice(indexable, tipo_indice == 2);
+                new_field.setOrdenIndice(orden_indice);
+                new_field.setArchivoIndice(archivo_indice);
                 fields[i] = new_field;
                 
                 //reposicionar

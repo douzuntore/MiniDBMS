@@ -16,7 +16,8 @@ public class Header {
     private static final int FIXED_SIZE = 38;
     public static final byte[] SIGNATURE = {18, 84, -47, 21};
     // versión 15: se agregaron el tamaño mínimo de hueco y los bytes libres (después de los contadores)
-    public static final short VERSION = 15;
+    // versión 16: cada campo guarda el orden del árbol de su índice y el nombre de su archivo de índice
+    public static final short VERSION = 16;
 
     private byte av_policy;
     private int av_head = -1;

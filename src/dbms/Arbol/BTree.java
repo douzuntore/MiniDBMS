@@ -74,6 +74,7 @@ public class BTree {
         }
 
         void insertNotFull(Key k) {
+            nodesVisited++;   // la métrica cuenta también los nodos que se recorren al insertar
             searchInNode(k);
             if (children == null) {
                 keys.add(search_pos, k);
@@ -169,6 +170,7 @@ public class BTree {
 
         // FIX: predecesor/sucesor se borran DESCENDIENDO desde el hijo (para que se rebalancee en el camino)
         void delete(Key k) {
+            nodesVisited++;   // y los que se recorren al borrar
             searchInNode(k);
             int pos = search_pos;
             if (pos < keys.size() && keys.get(pos).compareTo(k) == 0) {
@@ -224,6 +226,20 @@ public class BTree {
             }
             if (children != null) {
                 children.get(keys.size()).range(lo, hi, out);
+            }
+        }
+
+        // todas las llaves en orden (recorre el árbol completo)
+        void enOrden(ArrayList<Key> out) {
+            nodesVisited++;
+            for (int i = 0; i < keys.size(); i++) {
+                if (children != null) {
+                    children.get(i).enOrden(out);
+                }
+                out.add(keys.get(i));
+            }
+            if (children != null) {
+                children.get(keys.size()).enOrden(out);
             }
         }
 
@@ -332,6 +348,13 @@ public class BTree {
         if (lo.compareTo(hi) <= 0) {
             root.range(lo, hi, out);
         }
+        return out;
+    }
+
+    // todas las llaves en orden (para verificar el índice contra el archivo de datos)
+    public ArrayList<Key> todas() {
+        ArrayList<Key> out = new ArrayList<>();
+        root.enOrden(out);
         return out;
     }
 

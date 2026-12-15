@@ -292,10 +292,9 @@ public class LlavesForaneas {
             throw new IllegalStateException(donde + ", pero no es un archivo válido (dañado o de otra versión).");
         }
 
-        File arbol = archivoArbol(datDestino, 0);
         String clave = datDestino.getAbsolutePath();
         Destino d = cache.get(clave);
-        if (d != null && d.datModificado == datDestino.lastModified() && d.arbolModificado == arbol.lastModified()) {
+        if (d != null && d.datModificado == datDestino.lastModified() && d.arbolModificado == d.pk.archivo.lastModified()) {
             return d;      // no cambió nada desde la última vez: reutilizo lo que ya tenía en memoria
         }
 
@@ -314,9 +313,10 @@ public class LlavesForaneas {
                     + "\". Hay que volver a definirla.");
         }
 
-        // cargo el árbol de la llave primaria; el orden real lo trae el propio archivo del árbol
+        // cargo el árbol de la llave primaria; el orden y el archivo salen de la metadata del campo
+        File arbol = archivoArbol(datDestino, d.campos, 0);
         AvailList av = new AvailList(datDestino);
-        d.pk = new Indice(pk.getName(), 0, pk, true, true, Indice.ORDEN, arbol);
+        d.pk = new Indice(pk.getName(), 0, pk, true, true, pk.getOrdenIndice(), arbol);
         boolean reconstruir = !arbol.exists();
         if (!reconstruir) {
             try {
@@ -328,7 +328,7 @@ public class LlavesForaneas {
         // si el árbol no existe, está dañado o tiene distinta cantidad de llaves que registros activos,
         // no me puedo fiar: lo armo de nuevo leyendo el archivo de datos (solo en memoria, no lo guardo)
         if (reconstruir || d.pk.arbol.getCantidad() != av.getCantidadRegistros()) {
-            d.pk = new Indice(pk.getName(), 0, pk, true, true, Indice.ORDEN, arbol);
+            d.pk = new Indice(pk.getName(), 0, pk, true, true, pk.getOrdenIndice(), arbol);
             ArrayList<Indice> uno = new ArrayList<>();
             uno.add(d.pk);
             Registro.reconstruirIndices(av, d.campos, uno);
@@ -402,13 +402,13 @@ public class LlavesForaneas {
         // desactualizado (hay cambios sin guardar), así que en ese caso no lo uso
         boolean mismoArchivo = datOrigen.getAbsoluteFile().equals(datActual.getAbsoluteFile());
         Field campo = campos.get(ci);
-        File arbol = archivoArbol(datOrigen, ci);
+        File arbol = archivoArbol(datOrigen, campos, ci);
 
         if (!mismoArchivo && (ci == 0 || campo.isIndexable()) && arbol.exists()) {
             try {
                 // el índice puede ser único (llave primaria o campo marcado como único) o no único:
                 // tiene que coincidir con cómo se guardaron las llaves en el árbol
-                Indice ix = new Indice(campo.getName(), ci, campo, ci == 0 || campo.isUnico(), ci == 0, Indice.ORDEN, arbol);
+                Indice ix = new Indice(campo.getName(), ci, campo, ci == 0 || campo.isUnico(), ci == 0, campo.getOrdenIndice(), arbol);
                 ix.cargar();
                 if (ix.arbol.getCantidad() == av.getCantidadRegistros()) {
                     int n = ix.unico ? (ix.buscar(valor) != null ? 1 : 0) : ix.buscarTodos(valor).size();
@@ -506,10 +506,12 @@ public class LlavesForaneas {
 
     // 6. cruce de archivos (botón "Ver Cruce de Archivos")
     //
-    // Las relaciones salen de las llaves foráneas declaradas. Desde el archivo abierto (A) hay dos tipos:
+    // Se eligen los dos archivos (A y B) y el campo común de cada uno (relacionElegida valida que sean del
+    // mismo tipo). Las llaves foráneas declaradas dan relaciones listas para elegir. Desde el archivo abierto:
     //   - A.campo -> llave primaria de B (A tiene la llave foránea): cada registro de A tiene a lo sumo uno en B.
     //   - llave primaria de A <- B.campo (B tiene la llave foránea hacia A): cada registro de A puede tener varios en B.
-    // En los dos casos se recorre A registro por registro y cada valor se busca en un índice de B.
+    // Siempre se recorre A registro por registro y cada valor se busca en el índice del campo de B.
+    // Si B no tiene índice en ese campo, la ventana del cruce ofrece crearlo (crearIndice) o usar uno temporal.
 
     public static class Relacion {
         public final String archivoA, campoA;    // el archivo abierto (el que se recorre)
@@ -606,11 +608,14 @@ public class LlavesForaneas {
         }
     }
 
-    // incluirSinCoincidencia: también los registros de A que no tienen ninguno en B
-    public static Cruce cruzar(File datA, Relacion rel, boolean incluirSinCoincidencia) throws IOException {
-        File datB = archivoDat(datA, rel.archivoB);
-        if (!datB.exists()) {
-            throw new IllegalStateException("No existe el archivo \"" + rel.archivoB + "\" en " + datB.getParent() + ".");
+    // incluirSinCoincidencia: también los registros de A que no tienen ninguno en B.
+    // dat es el archivo abierto: los dos archivos del cruce se buscan en su misma carpeta.
+    public static Cruce cruzar(File dat, Relacion rel, boolean incluirSinCoincidencia) throws IOException {
+        File datA = archivoDat(dat, rel.archivoA);
+        File datB = archivoDat(dat, rel.archivoB);
+        if (!datA.exists() || !datB.exists()) {
+            throw new IllegalStateException("No existe el archivo \"" + (datA.exists() ? rel.archivoB : rel.archivoA)
+                    + "\" en " + carpeta(dat) + ".");
         }
         Cruce c = new Cruce(rel, datA, camposDe(datA), datB, camposDe(datB));
         int ca = posicion(c.camposA, rel.campoA);
@@ -627,16 +632,12 @@ public class LlavesForaneas {
         }
 
         long t0 = System.nanoTime();
-        // el archivo abierto puede tener índices sin guardar, así que si B es el mismo archivo uso uno temporal
-        boolean mismo = datB.getAbsoluteFile().equals(datA.getAbsoluteFile());
-        Indice ix = null;
-        if (!mismo && !rel.haciaA) {
-            ix = abrirDestino(datA, new Referencia(rel.campoA, rel.archivoB, rel.campoB)).pk;   // el mismo de la validación
-        } else if (!mismo) {
-            ix = indiceGuardado(datB, c.camposB, cb);
-        }
+        // se busca en el índice guardado del campo de B; si no tiene (la ventana del cruce antes ofrece
+        // crearlo) se arma uno temporal leyendo B una sola vez, registro por registro (solo en memoria)
+        Indice ix = indiceGuardado(datB, c.camposB, cb);
         if (ix == null) {
-            ix = new Indice(rel.campoB, cb, c.camposB.get(cb), cb == 0, cb == 0, Indice.ORDEN, archivoArbol(datB, cb));
+            Field f = c.camposB.get(cb);
+            ix = new Indice(rel.campoB, cb, f, cb == 0, cb == 0, f.getOrdenIndice(), archivoArbol(datB, c.camposB, cb));
             ArrayList<Indice> uno = new ArrayList<>();
             uno.add(ix);
             Registro.reconstruirIndices(new AvailList(datB), c.camposB, uno);   // solo en memoria, no se guarda
@@ -679,18 +680,112 @@ public class LlavesForaneas {
         return c;
     }
 
+    // Cruce elegido a mano: los dos archivos y el campo común de cada uno. Valida antes de empezar que
+    // los campos existan y que sus tipos sean compatibles (el mismo tipo).
+    public static Relacion relacionElegida(File dat, String archivoA, String campoA, String archivoB, String campoB) throws IOException {
+        ArrayList<Field> camposA = camposDe(archivoDat(dat, archivoA));
+        ArrayList<Field> camposB = camposDe(archivoDat(dat, archivoB));
+        int ca = posicion(camposA, campoA);
+        int cb = posicion(camposB, campoB);
+        if (ca < 0 || cb < 0) {
+            throw new IllegalArgumentException("No existe el campo \""
+                    + (ca < 0 ? archivoA + "." + campoA : archivoB + "." + campoB) + "\".");
+        }
+        int ta = camposA.get(ca).getFieldType();
+        int tb = camposB.get(cb).getFieldType();
+        if (ta != tb) {
+            throw new IllegalArgumentException("No se pueden cruzar: " + archivoA + "." + campoA + " es de tipo "
+                    + TIPOS[ta] + " y " + archivoB + "." + campoB + " es de tipo " + TIPOS[tb] + ".\n"
+                    + "Los dos campos tienen que ser del mismo tipo.");
+        }
+        // un campo es "único" si es la llave primaria o tiene un índice único
+        boolean unicoA = ca == 0 || (camposA.get(ca).isIndexable() && camposA.get(ca).isUnico());
+        boolean unicoB = cb == 0 || (camposB.get(cb).isIndexable() && camposB.get(cb).isUnico());
+        String tipo = unicoA ? (unicoB ? "1:1" : "1:N") : (unicoB ? "N:1" : "N:M");
+        return new Relacion(archivoA, camposA.get(ca).getName(), archivoB, camposB.get(cb).getName(), false, tipo);
+    }
+
+    // los archivos .dat válidos de la carpeta del archivo abierto (para elegir los dos archivos del cruce)
+    public static ArrayList<String> archivosDeLaCarpeta(File dat) {
+        ArrayList<String> nombres = new ArrayList<>();
+        File[] dats = carpeta(dat).listFiles((dir, nombre) -> nombre.toLowerCase().endsWith(".dat"));
+        if (dats == null) {
+            return nombres;
+        }
+        java.util.Arrays.sort(dats);
+        for (File f : dats) {
+            try {
+                if (Functions.isFileValid(f) && !camposDe(f).isEmpty()) {
+                    nombres.add(nombreBase(f));
+                }
+            } catch (IOException | RuntimeException ex) {
+                // un archivo dañado o de otro programa no se ofrece
+            }
+        }
+        return nombres;
+    }
+
+    // los nombres de los campos de un archivo de la carpeta
+    public static ArrayList<String> nombresDeCampos(File dat, String archivo) throws IOException {
+        ArrayList<String> nombres = new ArrayList<>();
+        for (Field f : camposDe(archivoDat(dat, archivo))) {
+            nombres.add(f.getName());
+        }
+        return nombres;
+    }
+
+    // true si el campo del archivo tiene un índice guardado y al día (el cruce busca en él)
+    public static boolean tieneIndice(File dat, String archivo, String campo) throws IOException {
+        File datB = archivoDat(dat, archivo);
+        ArrayList<Field> campos = camposDe(datB);
+        int ci = posicion(campos, campo);
+        return ci >= 0 && indiceGuardado(datB, campos, ci) != null;
+    }
+
+    // Crea y GUARDA un índice sobre ese campo de otro archivo (lo ofrece el cruce cuando el segundo
+    // archivo no tiene índice en el campo común). Si el campo no tenía índice se crea uno no único.
+    // El árbol se arma leyendo el archivo una vez, registro por registro. En la metadata solo cambia el
+    // byte del índice del campo: ocupa lo mismo, así que los registros no se mueven.
+    // No se usa con el archivo abierto (sus campos e índices están en la ventana principal).
+    public static void crearIndice(File dat, String archivo, String campo) throws IOException {
+        File datB = archivoDat(dat, archivo);
+        ArrayList<Field> campos = camposDe(datB);
+        int ci = posicion(campos, campo);
+        if (ci < 0) {
+            throw new IllegalArgumentException("No existe el campo \"" + archivo + "." + campo + "\".");
+        }
+        Field f = campos.get(ci);
+        if (ci != 0 && !f.isIndexable()) {
+            f.setIndice(true, false);
+        }
+        Indice ix = new Indice(f.getName(), ci, f, ci == 0 || f.isUnico(), ci == 0, f.getOrdenIndice(),
+                archivoArbol(datB, campos, ci));
+        ArrayList<String> repetidos = Registro.construirIndice(new AvailList(datB), campos, ix);
+        if (!repetidos.isEmpty()) {
+            throw new IllegalStateException("El índice único de \"" + campo + "\" tiene valores repetidos:\n"
+                    + String.join("\n", repetidos));
+        }
+        ix.guardar();
+        Functions.writeFieldMetadata(datB, campos.toArray(new Field[0]));
+        limpiarCache();
+    }
+
     // el árbol guardado del campo si existe y está al día; si no, null
     private static Indice indiceGuardado(File dat, ArrayList<Field> campos, int ci) throws IOException {
         Field f = campos.get(ci);
-        File arbol = archivoArbol(dat, ci);
+        File arbol = archivoArbol(dat, campos, ci);
         if (!(ci == 0 || f.isIndexable()) || !arbol.exists()) {
             return null;
         }
         try {
             // el árbol guardado de un índice único tiene llaves sin offset: hay que abrirlo como único
-            Indice ix = new Indice(f.getName(), ci, f, ci == 0 || f.isUnico(), ci == 0, Indice.ORDEN, arbol);
+            Indice ix = new Indice(f.getName(), ci, f, ci == 0 || f.isUnico(), ci == 0, f.getOrdenIndice(), arbol);
             ix.cargar();
-            return ix.arbol.getCantidad() == new AvailList(dat).getCantidadRegistros() ? ix : null;
+            // los valores vacíos no se indexan: un campo opcional puede tener menos llaves que registros
+            int activos = new AvailList(dat).getCantidadRegistros();
+            int llaves = ix.arbol.getCantidad();
+            boolean alDia = f.isOpcional() ? llaves <= activos : llaves == activos;
+            return alDia ? ix : null;
         } catch (IOException ex) {
             return null;
         }
@@ -735,9 +830,13 @@ public class LlavesForaneas {
         return new File(carpeta(dat), nombre + ".dat");
     }
 
-    // el árbol del campo en la posición "pos": Nombre.iN.arbol (igual que usa el resto del programa)
-    private static File archivoArbol(File dat, int pos) {
-        return new File(carpeta(dat), nombreBase(dat) + ".i" + pos + ".arbol");
+    // el árbol del campo en la posición "pos": el nombre está en la metadata del campo (Nombre.iN.arbol)
+    private static File archivoArbol(File dat, ArrayList<Field> campos, int pos) {
+        String nombre = campos.get(pos).getArchivoIndice();
+        if (nombre.isEmpty()) {
+            nombre = nombreBase(dat) + ".i" + pos + ".arbol";
+        }
+        return new File(carpeta(dat), nombre);
     }
 
     // todos los archivos .fk de la carpeta

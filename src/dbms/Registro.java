@@ -530,6 +530,70 @@ public class Registro {
     }
 
     /**
+     * Verificar integridad: cada llave de cada índice tiene que apuntar a un registro ACTIVO que tenga
+     * ese mismo valor, y cada registro activo con valor en el campo tiene que tener su llave (se cuentan).
+     * Devuelve los problemas encontrados (máximo 20); vacía = los índices están bien.
+     * leidos[0] termina con cuántos registros se leyeron del disco.
+     */
+    public static ArrayList<String> verificarIndices(AvailList av, ArrayList<Field> campos,
+            ArrayList<Indice> indices, int[] leidos) throws IOException {
+        ArrayList<String> problemas = new ArrayList<>();
+        int[] conValor = new int[indices.size()];
+        av.iniciarLote("r");   // se lee todo el archivo: queda abierto hasta terminar
+        try {
+            // 1. un recorrido: cuántos registros activos tienen valor en el campo de cada índice
+            for (int off = primerActivo(av); off != -1; off = siguienteActivo(av, off)) {
+                Registro r = leer(av, campos, off);
+                leidos[0]++;
+                for (int i = 0; i < indices.size(); i++) {
+                    if (r.datos.get(indices.get(i).campo) != null) {
+                        conValor[i]++;
+                    }
+                }
+            }
+            // 2. cada llave de cada índice: el registro de su offset tiene que estar activo y tener ese valor
+            for (int i = 0; i < indices.size(); i++) {
+                Indice ix = indices.get(i);
+                ArrayList<Key> llaves = ix.arbol.todas();
+                if (llaves.size() != conValor[i]) {
+                    agregarProblema(problemas, "Índice " + ix.nombre + ": tiene " + llaves.size() + " llaves y hay "
+                            + conValor[i] + " registros activos con valor en ese campo.");
+                }
+                for (Key k : llaves) {
+                    int off = k.getOffset();
+                    try {
+                        if (!av.esActivo(off)) {
+                            agregarProblema(problemas, "Índice " + ix.nombre + ": una llave apunta al offset " + off
+                                    + ", que no es un registro activo.");
+                            continue;
+                        }
+                        Object v = leer(av, campos, off).get(ix.campo);
+                        leidos[0]++;
+                        if (v == null || ix.llave(v, off).compareTo(k) != 0) {
+                            agregarProblema(problemas, "Índice " + ix.nombre + ": una llave apunta al offset " + off
+                                    + ", pero ese registro tiene " + ix.field.getName() + " = " + formatear(v) + ".");
+                        }
+                    } catch (IOException | RuntimeException e) {
+                        agregarProblema(problemas, "Índice " + ix.nombre + ": una llave apunta al offset " + off
+                                + ", que no es el inicio de un registro.");
+                    }
+                }
+            }
+        } finally {
+            av.terminarLote();
+        }
+        return problemas;
+    }
+
+    private static void agregarProblema(ArrayList<String> problemas, String problema) {
+        if (problemas.size() < 20) {
+            problemas.add(problema);
+        } else if (problemas.size() == 20) {
+            problemas.add("... y más");
+        }
+    }
+
+    /**
      * Arma UN índice nuevo leyendo el archivo de datos registro por registro (para crear un índice
      * en un archivo que ya tiene registros). Si el índice es único y hay valores repetidos, devuelve
      * cuáles son (máximo 20) y el índice queda incompleto: el que llama no lo debe usar.

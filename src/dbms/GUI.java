@@ -1421,6 +1421,7 @@ public class GUI extends javax.swing.JFrame {
         } else if (!aplicarIndice(nuevo, chkModificarIndexable.isSelected(), actual.isUnico())) {
             return;   // cerró la ventanita de único / no único
         }
+        nuevo.setOrdenIndice(actual.getOrdenIndice());   // el campo nuevo conserva el orden de su índice
         campos.set(i, nuevo);
         if (!actual.getName().equals(nombre)) {
             renombresPendientes.add(new String[]{actual.getName(), nombre});
@@ -1763,17 +1764,23 @@ public class GUI extends javax.swing.JFrame {
                     // cambió la llave primaria: ningún registro de otro archivo puede apuntar a la vieja
                     LlavesForaneas.validarCambioLlave(archivo_actual, campos, actual);
                 }
+                reiniciarMetricas();
+                long t0 = System.nanoTime();
                 int offset = nuevo.modificar(avail, indices, actual);   // en el mismo lugar o se mueve
+                double ms = (System.nanoTime() - t0) / 1e6;
 
                 indicesSucios = true;
                 actualizarVistas();
                 listarDesdeInicio();
+                String texto;
                 if (offset == actual.getOffset()) {
-                    JOptionPane.showMessageDialog(this, "Registro modificado en el mismo lugar (offset " + offset + ").");
+                    texto = "Registro modificado en el mismo lugar (offset " + offset + ").";
                 } else {
-                    JOptionPane.showMessageDialog(this, "El registro ya no cabía en su espacio: se movió del offset "
-                            + actual.getOffset() + " al " + offset + ".\nSu espacio anterior pasó a la avail list y los índices se actualizaron.");
+                    texto = "El registro ya no cabía en su espacio: se movió del offset "
+                            + actual.getOffset() + " al " + offset + ".\nSu espacio anterior pasó a la avail list y los índices se actualizaron.";
                 }
+                // se leyó un registro: el que estaba guardado (para llenar el formulario)
+                mostrarTexto("Modificar", texto + "\n\n" + textoMetricas(1, 1, nodosVisitados(), ms));
                 return;
             } catch (IllegalArgumentException ex) {
                 aviso(ex.getMessage());   // vuelve a mostrar el formulario con lo que escribió
@@ -1985,15 +1992,13 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         try {
+            // el cruce lee los índices desde sus archivos: los del archivo abierto tienen que estar guardados
+            guardarIndices();
+            // las relaciones de llave foránea sirven para llenar las listas; igual se puede elegir cualquier par
             ArrayList<LlavesForaneas.Relacion> relaciones = LlavesForaneas.relaciones(archivo_actual);
-            if (relaciones.isEmpty()) {
-                aviso("Este archivo no tiene llaves foráneas hacia otros archivos, y ningún archivo tiene una hacia él.\n"
-                        + "Definí una llave foránea en la pestaña Campos para poder cruzarlos.");
-                return;
-            }
             JDialog d = new JDialog(this, "Cruce de archivos", true);
             d.setContentPane(new VistaCruce(archivo_actual, relaciones));
-            d.setSize(950, 520);
+            d.setSize(1000, 560);
             d.setLocationRelativeTo(this);
             d.setVisible(true);
         } catch (IOException | RuntimeException ex) {
@@ -2018,9 +2023,13 @@ public class GUI extends javax.swing.JFrame {
         return true;
     }
 
+    // el nombre del archivo de índice está en la metadata del campo (lo pone Functions.writeFieldMetadata)
     private File archivoArbol(int posicionCampo) {
-        String base = archivo_actual.getName().replace(".dat", "");
-        return new File(archivo_actual.getParent(), base + ".i" + posicionCampo + ".arbol");
+        String nombre = campos.get(posicionCampo).getArchivoIndice();
+        if (nombre.isEmpty()) {
+            nombre = archivo_actual.getName().replace(".dat", "") + ".i" + posicionCampo + ".arbol";
+        }
+        return new File(archivo_actual.getParent(), nombre);
     }
 
     private void borrarArchivosDeArbol(File carpeta, String base) {
@@ -2044,12 +2053,13 @@ public class GUI extends javax.swing.JFrame {
             if (i != 0 && !c.isIndexable()) {
                 continue;
             }
-            Indice ix = new Indice(c.getName(), i, c, i == 0 || c.isUnico(), i == 0, Indice.ORDEN, archivoArbol(i));
+            // el orden y el archivo del índice salen de la metadata del campo
+            Indice ix = new Indice(c.getName(), i, c, i == 0 || c.isUnico(), i == 0, c.getOrdenIndice(), archivoArbol(i));
             if (ix.archivo.exists()) {
                 try {
                     ix.cargar();
-                    if (ix.arbol.getOrden() != Indice.ORDEN) {
-                        reconstruir = true;   // se cambió Indice.ORDEN en el código: se arma con el orden nuevo
+                    if (ix.arbol.getOrden() != ix.orden) {
+                        reconstruir = true;   // el .arbol tiene otro orden que la metadata: se arma con el de la metadata
                     }
                 } catch (IOException ex) {
                     reconstruir = true;
@@ -2286,12 +2296,16 @@ public class GUI extends javax.swing.JFrame {
                 }
                 Registro r = new Registro(campos, valores, pk.campo);// valida tipos, longitudes y obligatorios
                 LlavesForaneas.validarRegistro(archivo_actual, campos, r);
+                reiniciarMetricas();
+                long t0 = System.nanoTime();
                 int offset = r.insertar(avail, indices); // hueco de la avail list o final del archivo
-                
+                double ms = (System.nanoTime() - t0) / 1e6;
+
                 indicesSucios = true;
                 actualizarVistas();
                 listarDesdeInicio();
-                JOptionPane.showMessageDialog(this, "Registro guardado (offset " + offset + ").");
+                mostrarTexto("Introducir", "Registro guardado (offset " + offset + ").\n\n"
+                        + textoMetricas(1, 0, nodosVisitados(), ms));
                 return;
             } catch (IllegalArgumentException ex) {
                 aviso(ex.getMessage());   // vuelve a mostrar el formulario con lo que escribió
@@ -2332,11 +2346,15 @@ public class GUI extends javax.swing.JFrame {
                     + txt.trim() + "?", "Confirmar", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
                 return;
             }
-            Registro.eliminar(avail, campos, indices, k.getOffset());
+            reiniciarMetricas();
+            long t0 = System.nanoTime();
+            Registro.eliminar(avail, campos, indices, k.getOffset());   // lee el registro para sacar sus llaves
+            double ms = (System.nanoTime() - t0) / 1e6;
             indicesSucios = true;
             actualizarVistas();
             listarDesdeInicio();
-            JOptionPane.showMessageDialog(this, "Registro borrado. Su espacio pasó a la avail list.");
+            mostrarTexto("Borrar", "Registro borrado. Su espacio pasó a la avail list.\n\n"
+                    + textoMetricas(1, 1, nodosVisitados(), ms));
         } catch (IllegalArgumentException ex) {
             aviso(ex.getMessage());
         } catch (IOException | IllegalStateException ex) {
@@ -2457,6 +2475,31 @@ public class GUI extends javax.swing.JFrame {
             t += "\n\n¡Ojo! Las dos búsquedas no encontraron lo mismo: el índice no corresponde al archivo.";
         }
         return t;
+    }
+
+    // ------------------------------------------------------------ métricas de introducir, borrar y modificar
+    // Cada una de esas operaciones toca TODOS los índices del archivo, así que los nodos se suman en todos.
+
+    private void reiniciarMetricas() {
+        for (Indice ix : indices) {
+            ix.arbol.resetMetricas();
+        }
+    }
+
+    private int nodosVisitados() {
+        int n = 0;
+        for (Indice ix : indices) {
+            n += ix.arbol.getNodosVisitados();
+        }
+        return n;
+    }
+
+    private String textoMetricas(int resultados, int leidos, int nodos, double ms) {
+        return "Resultados: " + resultados + "\n"
+                + "Registros leídos del disco: " + leidos + "\n"
+                + "Nodos del árbol visitados: " + nodos + " (en " + indices.size()
+                + (indices.size() == 1 ? " índice)" : " índices)") + "\n"
+                + "Tiempo: " + String.format("%.2f", ms) + " ms";
     }
 
     private void abrirArchivo(File file) {
@@ -2692,10 +2735,13 @@ public class GUI extends javax.swing.JFrame {
         }
         try {
             Indice nuevo = null;
+            double ms = 0;
             if (indexable) {
                 // armo el árbol leyendo los registros; si es único y hay repetidos, se cancela
-                nuevo = new Indice(f.getName(), i, f, unico, false, Indice.ORDEN, archivoArbol(i));
+                nuevo = new Indice(f.getName(), i, f, unico, false, f.getOrdenIndice(), archivoArbol(i));
+                long t0 = System.nanoTime();
                 ArrayList<String> repetidos = Registro.construirIndice(avail, campos, nuevo);
+                ms = (System.nanoTime() - t0) / 1e6;
                 if (!repetidos.isEmpty()) {
                     aviso("No se puede hacer único el índice de \"" + f.getName() + "\": estos registros tienen valores repetidos.\n\n"
                             + String.join("\n", repetidos));
@@ -2720,9 +2766,16 @@ public class GUI extends javax.swing.JFrame {
             actualizarLista();
             actualizarVistas();   // la ventana del árbol B muestra un árbol por índice
             Lista_Campos.setSelectedIndex(i);
-            JOptionPane.showMessageDialog(this, !indexable ? "Se quitó el índice de \"" + f.getName() + "\"."
-                    : "Índice " + (unico ? "único" : "no único") + " de \"" + f.getName() + "\" listo ("
-                    + nuevo.arbol.getCantidad() + " llaves).");
+            if (!indexable) {
+                JOptionPane.showMessageDialog(this, "Se quitó el índice de \"" + f.getName() + "\".");
+            } else {
+                // el árbol se armó leyendo todos los registros activos del archivo
+                mostrarTexto("Crear índice", "Índice " + (unico ? "único" : "no único") + " de \"" + f.getName()
+                        + "\" listo (orden " + nuevo.orden + ", " + nuevo.arbol.getCantidad() + " llaves).\n\n"
+                        + "Registros leídos del disco: " + avail.getCantidadRegistros() + "\n"
+                        + "Nodos del árbol visitados: " + nuevo.arbol.getNodosVisitados() + "\n"
+                        + "Tiempo: " + String.format("%.2f", ms) + " ms");
+            }
         } catch (IOException | RuntimeException ex) {
             aviso("No se pudo cambiar el índice: " + ex.getMessage());
         }
@@ -2892,6 +2945,124 @@ public class GUI extends javax.swing.JFrame {
         javax.swing.JMenuItem jmiPolitica = new javax.swing.JMenuItem("Cambiar política...");
         jmiPolitica.addActionListener(e -> cambiarPolitica());
         menuArchivo.insert(jmiPolitica, menuArchivo.getItemCount() - 1);
+        javax.swing.JMenuItem jmiOrden = new javax.swing.JMenuItem("Orden de un índice...");
+        jmiOrden.addActionListener(e -> cambiarOrdenIndice());
+        menuArchivo.insert(jmiOrden, menuArchivo.getItemCount() - 1);
+        javax.swing.JMenuItem jmiReconstruir = new javax.swing.JMenuItem("Reconstruir índices y verificar");
+        jmiReconstruir.addActionListener(e -> reconstruirYVerificar());
+        menuArchivo.insert(jmiReconstruir, menuArchivo.getItemCount() - 1);
+    }
+
+    // Archivo > Orden de un índice: el orden es un parámetro del índice, guardado en la metadata de su
+    // campo. Se cambia ese número (1 byte: la metadata no cambia de tamaño) y el árbol se reconstruye
+    // leyendo el archivo de datos con el orden nuevo.
+    private void cambiarOrdenIndice() {
+        if (!registrosListos()) {
+            return;
+        }
+        String[] opciones = new String[indices.size()];
+        for (int i = 0; i < indices.size(); i++) {
+            Indice ix = indices.get(i);
+            opciones[i] = ix.nombre + (ix.primaria ? " (llave primaria)" : ix.unico ? " (único)" : " (no único)")
+                    + "  -  orden " + ix.orden;
+        }
+        Object elegido = JOptionPane.showInputDialog(this, "¿A qué índice le querés cambiar el orden?",
+                "Orden del árbol B", JOptionPane.QUESTION_MESSAGE, null, opciones, opciones[0]);
+        if (elegido == null) {
+            return;
+        }
+        int pos = Arrays.asList(opciones).indexOf(elegido);
+        Indice viejo = indices.get(pos);
+        String txt = JOptionPane.showInputDialog(this, "Orden actual de \"" + viejo.nombre + "\": " + viejo.orden
+                + "\nNuevo orden (un número par desde 4; por ejemplo 4, 6 u 8):", viejo.orden);
+        if (txt == null) {
+            return;
+        }
+        int orden;
+        try {
+            orden = Integer.parseInt(txt.trim());
+        } catch (NumberFormatException ex) {
+            aviso("El orden tiene que ser un número entero.");
+            return;
+        }
+        if (orden < 4 || orden > 100 || orden % 2 != 0) {
+            aviso("El orden tiene que ser un número par entre 4 y 100.");
+            return;
+        }
+        if (orden == viejo.orden) {
+            aviso("El índice \"" + viejo.nombre + "\" ya tiene orden " + orden + ".");
+            return;
+        }
+        try {
+            Indice nuevo = new Indice(viejo.nombre, viejo.campo, viejo.field, viejo.unico, viejo.primaria, orden, viejo.archivo);
+            long t0 = System.nanoTime();
+            ArrayList<String> repetidos = Registro.construirIndice(avail, campos, nuevo);   // lee el archivo de datos
+            double ms = (System.nanoTime() - t0) / 1e6;
+            if (!repetidos.isEmpty()) {
+                aviso("No se pudo reconstruir el índice: hay valores repetidos.\n\n" + String.join("\n", repetidos));
+                return;
+            }
+            indices.set(pos, nuevo);
+            nuevo.guardar();
+            campos.get(viejo.campo).setOrdenIndice(orden);
+            Functions.writeFieldMetadata(archivo_actual, campos.toArray(new Field[0]));
+            LlavesForaneas.limpiarCache();
+            actualizarVistas();
+            mostrarTexto("Orden de un índice", "El índice \"" + viejo.nombre + "\" pasó de orden " + viejo.orden
+                    + " a orden " + orden + " y se reconstruyó (" + nuevo.arbol.getCantidad() + " llaves).\n"
+                    + "Ahora cada nodo tiene como máximo " + orden + " hijos y " + (orden - 1) + " llaves.\n\n"
+                    + "Registros leídos del disco: " + avail.getCantidadRegistros() + "\n"
+                    + "Nodos del árbol visitados: " + nuevo.arbol.getNodosVisitados() + "\n"
+                    + "Tiempo: " + String.format("%.2f", ms) + " ms");
+        } catch (IOException | RuntimeException ex) {
+            aviso("No se pudo cambiar el orden: " + ex.getMessage());
+        }
+    }
+
+    // Archivo > Reconstruir índices y verificar:
+    //  1. verifica que cada offset de cada índice apunte a un registro activo con esa llave;
+    //  2. reconstruye todos los índices leyendo el archivo de datos y los guarda.
+    private void reconstruirYVerificar() {
+        if (!registrosListos()) {
+            return;
+        }
+        try {
+            reiniciarMetricas();
+            int[] leidos = {0};
+            long t0 = System.nanoTime();
+            ArrayList<String> problemas = Registro.verificarIndices(avail, campos, indices, leidos);
+            double msVerificar = (System.nanoTime() - t0) / 1e6;
+            int nodosVerificar = nodosVisitados();
+
+            t0 = System.nanoTime();
+            Registro.reconstruirIndices(avail, campos, indices);   // los árboles nuevos empiezan con las métricas en 0
+            double msReconstruir = (System.nanoTime() - t0) / 1e6;
+            int nodosReconstruir = nodosVisitados();
+            indicesSucios = true;
+            guardarIndices();
+            actualizarVistas();
+
+            int llaves = 0;
+            for (Indice ix : indices) {
+                llaves += ix.arbol.getCantidad();
+            }
+            String texto;
+            if (problemas.isEmpty()) {
+                texto = "Integridad: bien. Cada llave de los " + indices.size()
+                        + " índices apunta a un registro activo con ese valor.\n";
+            } else {
+                texto = "Integridad: se encontraron problemas (ya quedaron corregidos al reconstruir):\n  "
+                        + String.join("\n  ", problemas) + "\n";
+            }
+            texto += "Se reconstruyeron los " + indices.size() + " índices (" + llaves + " llaves) y se guardaron.\n\n"
+                    + String.format("%-28s%14s%14s%n", "", "Verificar", "Reconstruir")
+                    + String.format("%-28s%14d%14d%n", "Registros leídos del disco", leidos[0], avail.getCantidadRegistros())
+                    + String.format("%-28s%14d%14d%n", "Nodos del árbol visitados", nodosVerificar, nodosReconstruir)
+                    + String.format("%-28s%14.2f%14.2f%n", "Tiempo (ms)", msVerificar, msReconstruir);
+            mostrarTexto("Reconstruir índices y verificar", texto);
+        } catch (IOException | RuntimeException ex) {
+            aviso("No se pudieron reconstruir los índices: " + ex.getMessage());
+        }
     }
 
     // Archivo > Cambiar política: se escribe al instante en el encabezado del archivo (no hace falta Guardar)

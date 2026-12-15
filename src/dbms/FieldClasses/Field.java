@@ -4,6 +4,7 @@
  */
 package dbms.FieldClasses;
 
+import dbms.Indice;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
@@ -30,7 +31,12 @@ public abstract class Field {
     protected int total_size = 0;
     protected byte name_size;
     protected String name;
-    
+    // datos del índice del campo: el orden de su árbol B y el nombre de su archivo de índice.
+    // Se guardan siempre (aunque el campo no tenga índice): así crear o quitar un índice cuando ya hay
+    // registros no cambia el tamaño de la metadata y los registros no se mueven.
+    protected byte orden_indice = (byte) Indice.ORDEN;
+    protected String archivo_indice = "";   // lo pone Functions.writeFieldMetadata: Nombre.iN.arbol
+
     public abstract ByteBuffer[] wrapFieldData();
     //cambie de protected a public - soza
     public abstract byte getFieldType();
@@ -74,18 +80,41 @@ public abstract class Field {
         }
     }
 
+    // [indexable][foráneo][opcional][sin defecto][largo nombre][nombre: 50 bytes]
+    // [orden del índice: 1][largo archivo de índice: short][archivo de índice]
     protected ByteBuffer getGeneralData() {
-        
-        ByteBuffer bb = ByteBuffer.allocate(FIXED_SIZE);
+
+        byte[] archivo = archivo_indice.getBytes(StandardCharsets.UTF_8);
+        ByteBuffer bb = ByteBuffer.allocate(FIXED_SIZE + 1 + Short.BYTES + archivo.length);
         bb.put(indexable);
         bb.put(foraneous);
         bb.put(opt);
         bb.put(has_dft);
         bb.put(name_size);
         bb.put(name.getBytes(StandardCharsets.UTF_8));
+        bb.position(FIXED_SIZE);   // el nombre ocupa siempre MAX_NAME_BYTES
+        bb.put(orden_indice);
+        bb.putShort((short)(archivo.length + Short.MIN_VALUE));
+        bb.put(archivo);
         total_size += bb.capacity();
         return bb;
-        
+
+    }
+
+    public int getOrdenIndice() {
+        return orden_indice;
+    }
+
+    public void setOrdenIndice(int orden) {
+        this.orden_indice = (byte) orden;
+    }
+
+    public String getArchivoIndice() {
+        return archivo_indice;
+    }
+
+    public void setArchivoIndice(String nombre) {
+        this.archivo_indice = nombre == null ? "" : nombre;
     }
     public boolean has_dft() { 
         return has_dft == 1; 
