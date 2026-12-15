@@ -34,7 +34,7 @@ public class LlavesForaneas {
     (el enunciado dice que la metadata puede vivir en un archivo compañero si el equipo lo documenta).
     Todos los archivos están en la misma carpeta, así que a los demás los busco por su nombre.
 
-    Siempre se valida contra el ÍNDICE de la llave primaria del archivo de destino, nunca leyendo
+    Siempre se valida contra el indice de la llave primaria del archivo de destino, nunca leyendo
     todos sus registros. Cada método sabe explicarse con un mensaje claro cuando algo falla:
       - IllegalArgumentException: el dato está mal (el usuario lo puede corregir).
       - IllegalStateException: no se puede validar (por ejemplo falta el archivo de destino).
@@ -78,9 +78,9 @@ public class LlavesForaneas {
         cache.clear();
     }
 
-    // ---------------------------------------------------------------
+  
     // 1. guardar y leer las declaraciones
-    // ---------------------------------------------------------------
+  
 
     public static ArrayList<Referencia> cargar(File dat) throws IOException {
         return leerFk(archivoFk(dat));
@@ -132,9 +132,9 @@ public class LlavesForaneas {
         return lista;
     }
 
-    // ---------------------------------------------------------------
+ 
     // 2. definir y quitar (esto es lo que usan los botones de la pestaña Campos)
-    // ---------------------------------------------------------------
+
 
     // Declara que "nombreCampo" apunta a la llave primaria de "archivoDestino".
     // Si algo no cuadra tira IllegalArgumentException con el motivo.
@@ -201,10 +201,9 @@ public class LlavesForaneas {
         }
     }
 
-    // ---------------------------------------------------------------
+  
     // 3. validar al introducir o modificar un registro
-    // ---------------------------------------------------------------
-
+   
     // Se llama justo antes de guardar el registro. Si algún valor apunta a algo que no existe, lo rechaza.
     public static void validarRegistro(File dat, ArrayList<Field> campos, Registro r) throws IOException {
         for (Referencia ref : cargar(dat)) {
@@ -284,12 +283,24 @@ public class LlavesForaneas {
         return d;
     }
 
-    // ---------------------------------------------------------------
+ 
     // 4. validar al borrar un registro
-    // ---------------------------------------------------------------
+   
 
     // Se llama antes de borrar. Si algún registro de otro archivo apunta a este, no deja borrarlo.
     public static void validarBorrado(File dat, ArrayList<Field> campos, Registro r) throws IOException {
+        validarSinReferencias(dat, campos, r, "borrar el registro");
+    }
+
+    // Se llama antes de modificar un registro cuando cambia su llave primaria si algún registro de
+    // otro archivo apunta a la llave vieja, quedaría apuntando a algo que ya no existe.
+    // "r" es el registro como está guardado ahora con la llave vieja.
+    public static void validarCambioLlave(File dat, ArrayList<Field> campos, Registro r) throws IOException {
+        validarSinReferencias(dat, campos, r, "cambiar la llave primaria del registro");
+    }
+
+    // la misma revisión para borrar y para cambiar la llave, el string accion solo cambia el mensaje
+    private static void validarSinReferencias(File dat, ArrayList<Field> campos, Registro r, String accion) throws IOException {
         Object valorPk = r.get(0);      // lo que otros archivos pueden estar usando es mi llave primaria
         String miNombre = nombreBase(dat);
 
@@ -308,7 +319,7 @@ public class LlavesForaneas {
                 int[] uso = contarUsos(dat, datOrigen, ref.campo, valorPk);
                 if (uso[0] > 0) {
                     String cuantos = uso[1] == 1 ? "por " + uso[0] + " registro(s)" : "por al menos 1 registro";
-                    throw new IllegalArgumentException("No se puede borrar el registro con " + campos.get(0).getName()
+                    throw new IllegalArgumentException("No se puede " + accion + " con " + campos.get(0).getName()
                             + " = " + valorPk + ": está referenciado " + cuantos + " de \"" + origen
                             + "\" (campo " + ref.campo + "). Borrá o cambiá esos registros primero.");
                 }
@@ -357,9 +368,9 @@ public class LlavesForaneas {
         return new int[]{0, 1};
     }
 
-    // ---------------------------------------------------------------
+ 
     // 5. proteger los campos de los que dependen las llaves foráneas
-    // ---------------------------------------------------------------
+  
 
     // Archivos que apuntan a la llave primaria de este, escritos como "Reservas.VueloID".
     public static ArrayList<String> quienMeReferencia(File dat) throws IOException {
@@ -375,7 +386,7 @@ public class LlavesForaneas {
         return quienes;
     }
 
-    // Para el botón de borrar campo. Devuelve el motivo si NO se puede, o null si se puede.
+    // Para el botón de borrar campo. Devuelve el motivo si no se puede, o null si se puede.
     public static String motivoNoBorrarCampo(File dat, String nombreCampo) throws IOException {
         for (Referencia ref : cargar(dat)) {
             if (ref.campo.equalsIgnoreCase(nombreCampo)) {
@@ -433,9 +444,9 @@ public class LlavesForaneas {
         limpiarCache();
     }
 
-    // ---------------------------------------------------------------
+  
     // ayudas pequeñas
-    // ---------------------------------------------------------------
+
 
     private static ArrayList<Field> camposDe(File dat) throws IOException {
         if (!Functions.isFileValid(dat)) {
