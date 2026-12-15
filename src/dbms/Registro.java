@@ -446,4 +446,31 @@ public class Registro {
             off = siguienteActivo(av, off);
         }
     }
+
+    /**
+     * Arma UN índice nuevo leyendo el archivo de datos registro por registro (para crear un índice
+     * en un archivo que ya tiene registros). Si el índice es único y hay valores repetidos, devuelve
+     * cuáles son (máximo 20) y el índice queda incompleto: el que llama no lo debe usar.
+     * Si devuelve la lista vacía, el índice quedó completo.
+     */
+    public static ArrayList<String> construirIndice(AvailList av, ArrayList<Field> campos, Indice ix) throws IOException {
+        ArrayList<String> repetidos = new ArrayList<>();
+        ix.vaciar();
+        int off = primerActivo(av);
+        while (off != -1) {
+            Registro r = leer(av, campos, off);
+            Object v = r.datos.get(ix.campo);
+            // insert devuelve false si la llave ya estaba (solo pasa en un índice único)
+            if (v != null && !ix.arbol.insert(ix.llave(v, off))) {
+                if (repetidos.size() == 20) {
+                    repetidos.add("... y más");
+                    break;
+                }
+                repetidos.add(campos.get(0).getName() + " = " + formatear(r.datos.get(0))
+                        + "  repite  " + ix.field.getName() + " = " + formatear(v));
+            }
+            off = siguienteActivo(av, off);
+        }
+        return repetidos;
+    }
 }

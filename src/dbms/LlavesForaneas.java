@@ -157,6 +157,9 @@ public class LlavesForaneas {
             throw new IllegalArgumentException("No existe el archivo \"" + archivoDestino + "\" en esta carpeta.");
         }
         ArrayList<Field> camposDestino = camposDe(datDestino);
+        if (camposDestino.isEmpty()) {
+            throw new IllegalArgumentException("\"" + archivoDestino + "\" todavía no tiene campos ni llave primaria.");
+        }
         Field pkDestino = camposDestino.get(0);
         Referencia candidata = new Referencia(nombreCampo, archivoDestino, pkDestino.getName());
 
@@ -250,6 +253,11 @@ public class LlavesForaneas {
         d = new Destino();
         d.dat = datDestino;
         d.campos = camposDe(datDestino);
+        if (d.campos.isEmpty()) {
+            // se volvió a crear el archivo de destino (nace sin campos)
+            throw new IllegalStateException("\"" + ref.archivoDestino + "\" ya no tiene llave primaria"
+                    + " (la llave foránea apuntaba a \"" + ref.campoDestino + "\"). Hay que volver a definirla.");
+        }
         Field pk = d.campos.get(0);
         if (!pk.getName().equals(ref.campoDestino)) {
             throw new IllegalStateException("La llave primaria de \"" + ref.archivoDestino + "\" ahora es \""
@@ -259,7 +267,7 @@ public class LlavesForaneas {
 
         // cargo el árbol de la llave primaria; el orden real lo trae el propio archivo del árbol
         AvailList av = new AvailList(datDestino);
-        d.pk = new Indice(pk.getName(), 0, pk, true, true, 6, arbol);
+        d.pk = new Indice(pk.getName(), 0, pk, true, true, Indice.ORDEN, arbol);
         boolean reconstruir = !arbol.exists();
         if (!reconstruir) {
             try {
@@ -271,7 +279,7 @@ public class LlavesForaneas {
         // si el árbol no existe, está dañado o tiene distinta cantidad de llaves que registros activos,
         // no me puedo fiar: lo armo de nuevo leyendo el archivo de datos (solo en memoria, no lo guardo)
         if (reconstruir || d.pk.arbol.getCantidad() != av.getCantidadRegistros()) {
-            d.pk = new Indice(pk.getName(), 0, pk, true, true, 6, arbol);
+            d.pk = new Indice(pk.getName(), 0, pk, true, true, Indice.ORDEN, arbol);
             ArrayList<Indice> uno = new ArrayList<>();
             uno.add(d.pk);
             Registro.reconstruirIndices(av, d.campos, uno);
@@ -349,7 +357,9 @@ public class LlavesForaneas {
 
         if (!mismoArchivo && (ci == 0 || campo.isIndexable()) && arbol.exists()) {
             try {
-                Indice ix = new Indice(campo.getName(), ci, campo, ci == 0, ci == 0, 6, arbol);
+                // el índice puede ser único (llave primaria o campo marcado como único) o no único:
+                // tiene que coincidir con cómo se guardaron las llaves en el árbol
+                Indice ix = new Indice(campo.getName(), ci, campo, ci == 0 || campo.isUnico(), ci == 0, Indice.ORDEN, arbol);
                 ix.cargar();
                 if (ix.arbol.getCantidad() == av.getCantidadRegistros()) {
                     int n = ix.unico ? (ix.buscar(valor) != null ? 1 : 0) : ix.buscarTodos(valor).size();

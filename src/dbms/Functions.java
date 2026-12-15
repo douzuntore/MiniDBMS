@@ -60,20 +60,6 @@ public class Functions {
         return true;
     }
     
-    static void writeIndexHeader(File file, IndexHeader index_h) throws FileNotFoundException, IOException {
-        try (RandomAccessFile raf = new RandomAccessFile(file, "rw")) {
-            
-            FileChannel fc = raf.getChannel();
-            
-            int position = 0;
-            
-            ByteBuffer bb = index_h.wrap();
-            
-            fc.write(bb, position);                                 
-            
-        }
-    }
-    
     static void writeFieldMetadata(File file, Field[] fields) throws FileNotFoundException, IOException, IllegalArgumentException {
         try (RandomAccessFile raf = new RandomAccessFile(file, "rw")) {
             
@@ -152,8 +138,9 @@ public class Functions {
                 bb = ByteBuffer.allocate(bytes_campo);
                 fc.read(bb, position);
                 bb.position(0);
-                // es indexable?
-                boolean indexable = bb.get() == 01;
+                // es indexable? (0 = no, 1 = índice no único, 2 = índice único)
+                byte tipo_indice = bb.get();
+                boolean indexable = tipo_indice != 0;
                 // es foraneo?
                 boolean foraneous = bb.get() == 01;
                 // es obligatorio?
@@ -204,6 +191,7 @@ public class Functions {
                 
                 new_field.set_if_dft(has_dft);
                 new_field.setForaneous(foraneous);
+                new_field.setIndice(indexable, tipo_indice == 2);
                 fields[i] = new_field;
                 
                 //reposicionar

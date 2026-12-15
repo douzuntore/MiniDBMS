@@ -39,12 +39,12 @@ public class GUI extends javax.swing.JFrame {
     private final ArrayList<Field> campos = new ArrayList<>();
     private final DefaultListModel<String> modelo_campos = new DefaultListModel<>();
     private static final String[] TIPOS = {"Entero", "Texto", "Fecha", "Decimal", "Booleano"};
+    // en el mismo orden que AvailList.PRIMER_AJUSTE, MEJOR_AJUSTE y PEOR_AJUSTE (0, 1, 2)
+    private static final String[] POLITICAS = {"first-fit", "best-fit", "worst-fit"};
     private Field campoResultado;
     private String nombrePendiente;
     private boolean opcionalPendiente;
-    private boolean indexablePendiente;
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(GUI.class.getName());
-    private boolean llaveCambiada = false;
     // campos renombrados que todavía no se guardaron, en orden: {nombre viejo, nombre nuevo}.
     // Al guardar se aplican a las declaraciones de llaves foráneas (.fk), que guardan los nombres.
     private final ArrayList<String[]> renombresPendientes = new ArrayList<>();
@@ -54,6 +54,9 @@ public class GUI extends javax.swing.JFrame {
     private static final int LIMITE_BUSQUEDA = 500;    // máximo de filas que muestra una búsqueda
     private AvailList avail;
     private final ArrayList<Indice> indices = new ArrayList<>();   // indices.get(0) = llave primaria (campo 0)
+    // La llave primaria siempre ocupa la posición 0 de "campos", pero solo cuando el usuario ya la eligió.
+    // En disco, si el archivo tiene campos, el primero es la llave (Guardar no deja guardar sin llave).
+    private boolean hayLlavePrimaria = false;
     private boolean indicesSucios = false;             // hay cambios en los árboles que no están en disco
     private boolean estructuraSinGuardar = false;      // se editaron campos y falta Archivo > Guardar
     private final ArrayList<Integer> iniciosPagina = new ArrayList<>();
@@ -91,6 +94,7 @@ public class GUI extends javax.swing.JFrame {
        
         configurarPaginacion();
         configurarVistas();
+        configurarMenuArchivo();
 
         archivo_actual = null;
         Lista_Campos.setModel(modelo_campos);
@@ -168,6 +172,7 @@ public class GUI extends javax.swing.JFrame {
         chkCrearObligatorio = new javax.swing.JCheckBox();
         Btn_Sin_Defecto = new javax.swing.JButton();
         chkCrearIndexable = new javax.swing.JCheckBox();
+        chkCrearLlavePrimaria = new javax.swing.JCheckBox();
         jpModificarCampo = new javax.swing.JPanel();
         jLabel11 = new javax.swing.JLabel();
         txtModificarNombreCampo = new javax.swing.JTextField();
@@ -634,6 +639,9 @@ public class GUI extends javax.swing.JFrame {
         chkCrearIndexable.setText("Es indexable?");
         chkCrearIndexable.addActionListener(this::chkCrearIndexableActionPerformed);
 
+        chkCrearLlavePrimaria.setText("Es llavePrimaria?");
+        chkCrearLlavePrimaria.addActionListener(this::chkCrearLlavePrimariaActionPerformed);
+
         javax.swing.GroupLayout jpCrearCampoLayout = new javax.swing.GroupLayout(jpCrearCampo);
         jpCrearCampo.setLayout(jpCrearCampoLayout);
         jpCrearCampoLayout.setHorizontalGroup(
@@ -660,8 +668,9 @@ public class GUI extends javax.swing.JFrame {
                                 .addGap(15, 15, 15)
                                 .addGroup(jpCrearCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                                     .addComponent(chkCrearIndexable)
-                                    .addComponent(chkCrearObligatorio))))))
-                .addGap(121, 171, Short.MAX_VALUE))
+                                    .addComponent(chkCrearObligatorio)
+                                    .addComponent(chkCrearLlavePrimaria))))))
+                .addGap(121, 175, Short.MAX_VALUE))
         );
         jpCrearCampoLayout.setVerticalGroup(
             jpCrearCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -678,11 +687,13 @@ public class GUI extends javax.swing.JFrame {
                 .addComponent(chkCrearObligatorio)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(chkCrearIndexable)
-                .addGap(79, 79, 79)
+                .addGap(18, 18, 18)
+                .addComponent(chkCrearLlavePrimaria)
+                .addGap(41, 41, 41)
                 .addGroup(jpCrearCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
                     .addComponent(Btn_Def_Valores)
                     .addComponent(Btn_Sin_Defecto))
-                .addContainerGap(75, Short.MAX_VALUE))
+                .addContainerGap(83, Short.MAX_VALUE))
         );
 
         jtpCampos.addTab("Crear", jpCrearCampo);
@@ -921,6 +932,7 @@ public class GUI extends javax.swing.JFrame {
         btnBorrarRegsitro.setText("Borrar");
 
         btnVerCruce.setText("Ver Cruce de Archivos");
+        btnVerCruce.addActionListener(this::btnVerCruceActionPerformed);
 
         javax.swing.GroupLayout jpRegistrosLayout = new javax.swing.GroupLayout(jpRegistros);
         jpRegistros.setLayout(jpRegistrosLayout);
@@ -1110,30 +1122,25 @@ public class GUI extends javax.swing.JFrame {
             File new_name = new File(f.getParent(), file_name + ".dat");
             new_name.delete();
             f = new_name;
-            
-            File index_f = new File(f.getParent(), file_name + ".indx");
-            index_f.delete();
+
+            // los índices viven en sus archivos .arbol (Nombre.iN.arbol); se borran los de un archivo viejo con el mismo nombre
             borrarArchivosDeArbol(f.getParentFile(), file_name);
-            
+
             int av_policy; do
             {
-                av_policy = elegirPoliticaAvail();
+                av_policy = elegirPoliticaAvail("Elige la política del avail list:", AvailList.PRIMER_AJUSTE);
             }
             while (av_policy == JOptionPane.CLOSED_OPTION);
-            
-            Field[] llave_primaria = {new IntField("campo", false, true, 0)};
+
             try {
                 //creacion de archivo
                 f.createNewFile();
-                index_f.createNewFile();
-                
-                // escritura de encabezado + llave primaria
+
+                // escritura de encabezado
                 Functions.writeHeader(f, new Header(file_name, av_policy));
-                
-                // escritura de encabezado de indice
-                Functions.writeIndexHeader(index_f, new IndexHeader(file_name, llave_primaria[0], true));
-                
-                Functions.writeFieldMetadata(f, llave_primaria);
+
+                // el archivo nace sin campos: el usuario los crea y elige cuál es la llave primaria
+                Functions.writeFieldMetadata(f, new Field[0]);
             //<editor-fold defaultstate="collapsed" desc="catch IO">
             } catch (IOException ex) {
                 System.getLogger(GUI.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
@@ -1147,18 +1154,16 @@ public class GUI extends javax.swing.JFrame {
         
     }//GEN-LAST:event_jmiCrearActionPerformed
 
-    private int elegirPoliticaAvail() {
-        String[] opciones = {"first-fit", "best-fit", "worst-fit"};
+    // "seleccionada" es la opción marcada al abrir la ventanita (al crear: first-fit; al cambiar: la actual)
+    private int elegirPoliticaAvail(String mensaje, int seleccionada) {
         return JOptionPane.showOptionDialog(this, 
-                """
-                    Elige la pol\u00edtica del avail list:
-                """,
+                mensaje,
                 "Política de Avail List",
                 JOptionPane.DEFAULT_OPTION,
                 JOptionPane.QUESTION_MESSAGE,
                 null,
-                opciones,
-                opciones[0]);   // First-Fit queda seleccionado por defecto
+                POLITICAS,
+                POLITICAS[seleccionada]);
     }
     
     private void JMICerrarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_JMICerrarActionPerformed
@@ -1190,7 +1195,7 @@ public class GUI extends javax.swing.JFrame {
     private void EnteroAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_EnteroAceptarActionPerformed
         int valor = (int) EnteroJSpinner.getValue();
         try {
-            campoResultado = new IntField(nombrePendiente, opcionalPendiente, indexablePendiente, valor);
+            campoResultado = new IntField(nombrePendiente, opcionalPendiente, false, valor);
         } catch (IllegalArgumentException ex) {
             avisoEn(DialogEntero, ex.getMessage());
             return;
@@ -1212,7 +1217,7 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         try {
-            campoResultado = new TextField(nombrePendiente, opcionalPendiente, indexablePendiente, max, defecto);
+            campoResultado = new TextField(nombrePendiente, opcionalPendiente, false, max, defecto);
         } catch (IllegalArgumentException ex) {
             avisoEn(DialogTexto, ex.getMessage());
             return;
@@ -1238,7 +1243,7 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         try {
-            campoResultado = new DecimalField(nombrePendiente, opcionalPendiente, indexablePendiente, valor);
+            campoResultado = new DecimalField(nombrePendiente, opcionalPendiente, false, valor);
         } catch (IllegalArgumentException ex) {
             avisoEn(DialogDecimal, ex.getMessage());
             return;
@@ -1257,7 +1262,7 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         try {
-            campoResultado = new DateField(nombrePendiente, opcionalPendiente, indexablePendiente, (short) anio, (byte) mes, (byte) dia);
+            campoResultado = new DateField(nombrePendiente, opcionalPendiente, false, (short) anio, (byte) mes, (byte) dia);
         } catch (IllegalArgumentException ex) {
             avisoEn(DialogFecha, ex.getMessage());
             return;
@@ -1268,7 +1273,7 @@ public class GUI extends javax.swing.JFrame {
     private void BooleanoAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BooleanoAceptarActionPerformed
         boolean valor = "True".equals(BooleandoTFCmbBox.getSelectedItem());
         try {
-            campoResultado = new BoolField(nombrePendiente, opcionalPendiente, indexablePendiente, valor);
+            campoResultado = new BoolField(nombrePendiente, opcionalPendiente, false, valor);
         } catch (IllegalArgumentException ex) {
             avisoEn(DialogBoolean, ex.getMessage());
             return;
@@ -1284,23 +1289,46 @@ public class GUI extends javax.swing.JFrame {
         if (nombre == null) {
             return;
         }
-        Field nuevo = pedirCampo(nombre, !chkCrearObligatorio.isSelected(), chkCrearIndexable.isSelected(), cbxTipoCampo.getSelectedIndex());
+        int tipo = cbxTipoCampo.getSelectedIndex();
+        boolean llave = chkCrearLlavePrimaria.isSelected();
+        // se revisa antes de pedir el valor por defecto, para no llenarlo de gusto
+        if (llave && !tipoValidoParaLlave(tipo)) {
+            aviso("La llave primaria no puede ser de tipo " + TIPOS[tipo] + ".\n" + motivoTipoLlave(tipo)
+                    + "\nSolo puede ser Entero o Texto.");
+            return;
+        }
+        Field nuevo = pedirCampo(nombre, llave ? false : !chkCrearObligatorio.isSelected(), tipo);
         if (nuevo == null) {
             return;
         }
+        if (!llave && !aplicarIndice(nuevo, chkCrearIndexable.isSelected(), false)) {
+            return;   // cerró la ventanita de único / no único
+        }
         campos.add(nuevo);
+        if (llave) {
+            if (!hacerLlavePrimaria(campos.size() - 1)) {
+                campos.remove(campos.size() - 1);   // canceló o no se pudo: el campo no se crea
+                return;
+            }
+            // ya hay llave: se desmarca para que el próximo campo no se la quite sin querer
+            chkCrearLlavePrimaria.setSelected(false);
+            chkCrearObligatorio.setEnabled(true);
+            chkCrearIndexable.setEnabled(true);
+        }
         estructuraSinGuardar = true;
         actualizarLista();
         txtCrearNombreCampo.setText("");
     }//GEN-LAST:event_Btn_Def_ValoresActionPerformed
 
     private void btnModificarCampoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnModificarCampoActionPerformed
-        if (bloqueadoPorRegistros()) {
-            return;
-        }
         int i = Lista_Campos.getSelectedIndex();
         if (i < 0) {
             aviso("Seleccioná primero un campo de la lista para modificarlo.");
+            return;
+        }
+        // con registros lo único que se puede cambiar de un campo es su índice
+        if (archivo_actual != null && hayRegistros()) {
+            cambiarIndiceConRegistros(i);
             return;
         }
         Field actual = campos.get(i);
@@ -1310,34 +1338,36 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         int tipo = cbxModificarTipoCampo.getSelectedIndex();
-        if (i == 0 && !tipoValidoParaLlave(tipo)) {
+        boolean llave = esLlave(i);
+        if (llave && !tipoValidoParaLlave(tipo)) {
             aviso("La llave primaria no puede ser de tipo " + TIPOS[tipo] + ".\n" + motivoTipoLlave(tipo)
                     + "\nSolo puede ser Entero o Texto.");
             return;
         }
-        boolean opcional = i == 0 ? false : !chkModificarObligatorio.isSelected();
-        boolean indexable = i == 0 ? true : chkModificarIndexable.isSelected();   // la llave primaria siempre tiene índice
+        boolean opcional = llave ? false : !chkModificarObligatorio.isSelected();
         Field nuevo;
         if (chkModificarSinDefecto.isSelected()) {
-            if (!opcional && i != 0) {
+            if (!opcional && !llave) {
                 aviso("Un campo sin valor por defecto tiene que permitir vacío.\nDesmarcá \"Obligatorio\" o quitá \"Sin valor por defecto\".");
                 return;
             }
-            nuevo = crearCampoSinDefecto(nombre, opcional, tipo, indexable);
+            nuevo = crearCampoSinDefecto(nombre, opcional, tipo, false);
         } else {
-            nuevo = pedirCampo(nombre, opcional, indexable, tipo);
+            nuevo = pedirCampo(nombre, opcional, tipo);
         }
         if (nuevo == null) {
             return;
+        }
+        if (llave) {
+            nuevo.setIndice(actual.isIndexable(), actual.isUnico());   // la llave primaria siempre tiene su índice único
+        } else if (!aplicarIndice(nuevo, chkModificarIndexable.isSelected(), actual.isUnico())) {
+            return;   // cerró la ventanita de único / no único
         }
         campos.set(i, nuevo);
         if (!actual.getName().equals(nombre)) {
             renombresPendientes.add(new String[]{actual.getName(), nombre});
         }
         estructuraSinGuardar = true;
-        if (i == 0) {
-            llaveCambiada = true;
-        }
         actualizarLista();
         Lista_Campos.setSelectedIndex(i);
     }//GEN-LAST:event_btnModificarCampoActionPerformed
@@ -1383,7 +1413,7 @@ public class GUI extends javax.swing.JFrame {
             aviso("Seleccioná un campo de la lista");
             return;
         }
-        if (i == 0) {
+        if (esLlave(i)) {
             aviso("La llave primaria no se puede borrar porque identifica cada registro.\nSi querés borrar este campo, primero pasá la llave primaria a otro con \"Hacer llave primaria\".");
             return;
         }
@@ -1419,9 +1449,9 @@ public class GUI extends javax.swing.JFrame {
         txtModificarNombreCampo.setText(f.getName());
         cbxModificarTipoCampo.setSelectedIndex(f.getFieldType());
         chkModificarObligatorio.setSelected(!f.isOpcional());
-        chkModificarObligatorio.setEnabled(i != 0);
-        chkModificarIndexable.setSelected(i == 0 || f.isIndexable());
-        chkModificarIndexable.setEnabled(i != 0);
+        chkModificarObligatorio.setEnabled(!esLlave(i));
+        chkModificarIndexable.setSelected(esLlave(i) || f.isIndexable());
+        chkModificarIndexable.setEnabled(!esLlave(i));
     }//GEN-LAST:event_Lista_CamposValueChanged
 
     private void jmiGuardarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jmiGuardarActionPerformed
@@ -1460,13 +1490,21 @@ public class GUI extends javax.swing.JFrame {
         if (nombre == null) {
             return;
         }
+        if (chkCrearLlavePrimaria.isSelected()) {
+            aviso("La llave primaria tiene que ser obligatoria: no puede ser un campo sin valor por defecto.\n"
+                    + "Usá \"Crear con valor por defecto\" o desmarcá \"Es llave primaria\".");
+            return;
+        }
         if (chkCrearObligatorio.isSelected()) {
             aviso("Un campo sin valor por defecto tiene que permitir vacío.\nDesmarcá \"Obligatorio\" o usá \"Crear con valor por defecto\".");
             return;
         }
-        Field nuevo = crearCampoSinDefecto(nombre, true, cbxTipoCampo.getSelectedIndex(), chkCrearIndexable.isSelected());
+        Field nuevo = crearCampoSinDefecto(nombre, true, cbxTipoCampo.getSelectedIndex(), false);
         if (nuevo == null) {
             return;
+        }
+        if (!aplicarIndice(nuevo, chkCrearIndexable.isSelected(), false)) {
+            return;   // cerró la ventanita de único / no único
         }
         campos.add(nuevo);
         estructuraSinGuardar = true;
@@ -1479,50 +1517,63 @@ public class GUI extends javax.swing.JFrame {
         if (bloqueadoPorRegistros()) {
             return;
         }
-        // TODO add your handling code here:
         int i = Lista_Campos.getSelectedIndex();
         if (i < 0) {
             aviso("Seleccioná en la lista el campo que querés convertir en llave primaria.");
             return;
         }
-        if (i == 0) {
+        hacerLlavePrimaria(i);
+    }//GEN-LAST:event_btnCambiarLlaveActionPerformed
+
+    // Convierte el campo de la posición i en la llave primaria: queda obligatorio, con índice único
+    // y de primero en la lista. Si ya había otra llave, esa pasa a ser un campo normal (sin índice).
+    // Lo usa el botón "Hacer llave primaria" (y la casilla de la pestaña Crear).
+    // Devuelve false si no se pudo o el usuario canceló.
+    private boolean hacerLlavePrimaria(int i) {
+        if (esLlave(i)) {
             aviso("\"" + campos.get(0).getName() + "\" ya es la llave primaria.");
-            return;
+            return false;
         }
-        try {
-            String motivo = LlavesForaneas.motivoNoCambiarLlave(archivo_actual);
-            if (motivo != null) {
-                aviso(motivo);
-                return;
+        if (hayLlavePrimaria) {
+            try {
+                String motivo = LlavesForaneas.motivoNoCambiarLlave(archivo_actual);
+                if (motivo != null) {
+                    aviso(motivo);
+                    return false;
+                }
+            } catch (IOException ex) {
+                aviso("No se pudieron comprobar las llaves foráneas: " + ex.getMessage());
+                return false;
             }
-        } catch (IOException ex) {
-            aviso("No se pudieron comprobar las llaves foráneas: " + ex.getMessage());
-            return;
         }
         Field nueva = campos.get(i);
         int tipo = nueva.getFieldType();
         if (!tipoValidoParaLlave(tipo)) {
             aviso("\"" + nueva.getName() + "\" no puede ser llave primaria.\n" + motivoTipoLlave(tipo)
                     + "\nSolo pueden ser llave primaria los campos de tipo Entero o Texto.");
-            return;
+            return false;
         }
-        Field anterior = campos.get(0);
+        String mensaje = hayLlavePrimaria
+                ? "La llave primaria pasará de \"" + campos.get(0).getName() + "\" a \"" + nueva.getName() + "\"."
+                : "\"" + nueva.getName() + "\" será la llave primaria.";
         if (JOptionPane.showConfirmDialog(this,
-                "La llave primaria pasará de \"" + anterior.getName() + "\" a \"" + nueva.getName()
-                + "\".\nLa nueva llave será obligatoria y quedará de primera en la lista.\n¿Continuar?",
-                "Cambiar llave primaria", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) != JOptionPane.YES_OPTION) {
-            return;
+                mensaje + "\nLa llave será obligatoria, tendrá índice único y quedará de primera en la lista.\n¿Continuar?",
+                "Llave primaria", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE) != JOptionPane.YES_OPTION) {
+            return false;
+        }
+        if (hayLlavePrimaria) {
+            campos.get(0).setIndexable(false);   // la llave vieja queda como un campo normal
         }
         campos.remove(i);
         nueva.setOpcional(false);
-        nueva.setIndexable(true);
-        anterior.setIndexable(false);
+        nueva.setIndice(true, true);
         campos.add(0, nueva);
+        hayLlavePrimaria = true;
         estructuraSinGuardar = true;
-        llaveCambiada = true;
         actualizarLista();
         Lista_Campos.setSelectedIndex(0);
-    }//GEN-LAST:event_btnCambiarLlaveActionPerformed
+        return true;
+    }
 
     private void btnIntroducirRegistroActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnIntroducirRegistroActionPerformed
 
@@ -1596,6 +1647,13 @@ public class GUI extends javax.swing.JFrame {
         // TODO add your handling code here:
     }//GEN-LAST:event_chkCrearIndexableActionPerformed
 
+    private void chkCrearLlavePrimariaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_chkCrearLlavePrimariaActionPerformed
+        // la llave siempre es obligatoria y con índice único: "Obligatorio" e "Indexable" no aplican
+        boolean llave = chkCrearLlavePrimaria.isSelected();
+        chkCrearObligatorio.setEnabled(!llave);
+        chkCrearIndexable.setEnabled(!llave);
+    }//GEN-LAST:event_chkCrearLlavePrimariaActionPerformed
+
     private void chkModificarIndexableActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_chkModificarIndexableActionPerformed
         // TODO add your handling code here:
     }//GEN-LAST:event_chkModificarIndexableActionPerformed
@@ -1605,7 +1663,7 @@ public class GUI extends javax.swing.JFrame {
         if (!registrosListos()) {
             return;
         }
-        // igual que borrar: la fila seleccionada o se pide la llave primaria
+        // igual que borrar la fila seleccionada o se pide la llave primaria
         String txt;
         int fila = JTRegistros.getSelectedRow();
         if (fila >= 0) {
@@ -1667,6 +1725,10 @@ public class GUI extends javax.swing.JFrame {
             }
         }
     }//GEN-LAST:event_btnModificarRegistroActionPerformed
+
+    private void btnVerCruceActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnVerCruceActionPerformed
+       
+    }//GEN-LAST:event_btnVerCruceActionPerformed
 
     /**
      * @param args the command line arguments
@@ -1743,6 +1805,11 @@ public class GUI extends javax.swing.JFrame {
             aviso("Cambiaste los campos y todavía no los guardaste.\nUsá Archivo > Guardar antes de trabajar con registros.");
             return false;
         }
+        if (!hayLlavePrimaria) {
+            aviso("Este archivo todavía no tiene campos ni llave primaria.\n"
+                    + "Creá los campos en Campos, elegí la llave con \"Hacer llave primaria\" y guardá (Archivo > Guardar).");
+            return false;
+        }
         return true;
     }
 
@@ -1763,7 +1830,7 @@ public class GUI extends javax.swing.JFrame {
         }
     }
 
-    // un índice para la llave primaria (campo 0, único) y uno no único por cada campo indexable
+    // un índice para la llave primaria (campo 0, único) y uno por cada campo indexable (único o no único)
     private void prepararIndices() throws IOException {
         indices.clear();
         boolean reconstruir = false;
@@ -1772,10 +1839,13 @@ public class GUI extends javax.swing.JFrame {
             if (i != 0 && !c.isIndexable()) {
                 continue;
             }
-            Indice ix = new Indice(c.getName(), i, c, i == 0, i == 0, 6, archivoArbol(i));
+            Indice ix = new Indice(c.getName(), i, c, i == 0 || c.isUnico(), i == 0, Indice.ORDEN, archivoArbol(i));
             if (ix.archivo.exists()) {
                 try {
                     ix.cargar();
+                    if (ix.arbol.getOrden() != Indice.ORDEN) {
+                        reconstruir = true;   // se cambió Indice.ORDEN en el código: se arma con el orden nuevo
+                    }
                 } catch (IOException ex) {
                     reconstruir = true;
                 }
@@ -2152,16 +2222,13 @@ public class GUI extends javax.swing.JFrame {
         }
         file = new File(file.getParent(), file_name + ".dat");
         Path mtdt_file_path = file.toPath();
-        Path indx_file_path = new File(file.getParent(), file_name + ".indx").toPath();
 
-        if (!Files.exists(mtdt_file_path) || !Files.exists(indx_file_path)) {
-            archivoInvalido("No se pudo abrir \"" + file_name + "\".\nCada archivo necesita su " + file_name
-                    + ".dat y su " + file_name + ".indx en la misma carpeta.");
+        if (!Files.exists(mtdt_file_path)) {
+            archivoInvalido("No se pudo abrir \"" + file_name + "\": no existe el archivo " + file_name + ".dat.");
             return;
         }
 
         campos.clear();
-        llaveCambiada = false;
         renombresPendientes.clear();
 
         try {
@@ -2180,6 +2247,8 @@ public class GUI extends javax.swing.JFrame {
             for (Field f : Functions.getFieldsFromMetadata(archivo_actual)) {
                 campos.add(f);
             }
+            // lo guardado siempre tiene llave si tiene campos (Guardar la exige): es el primer campo
+            hayLlavePrimaria = !campos.isEmpty();
         } catch (IOException | RuntimeException ex) {
             archivoInvalido("El archivo está dañado: no se pudo leer la estructura de sus campos.");
             return;
@@ -2218,16 +2287,26 @@ public class GUI extends javax.swing.JFrame {
     private void actualizarLista() {
         modelo_campos.clear();
         for (int i = 0; i < campos.size(); i++) {
-            modelo_campos.addElement((i == 0 ? "[PK] " : "") + describir(campos.get(i)));
+            Field f = campos.get(i);
+            String indice = "";
+            if (!esLlave(i) && f.isIndexable()) {
+                indice = f.isUnico() ? "  (índice único)" : "  (índice no único)";
+            }
+            modelo_campos.addElement((esLlave(i) ? "[PK] " : "") + describir(f) + indice);
         }
-        jLabel8.setText(campos.isEmpty() ? "" : describir(campos.get(0)));
+        jLabel8.setText(hayLlavePrimaria ? describir(campos.get(0)) : "Ninguna todavía");
+    }
+
+    // el campo en la posición i es la llave primaria (siempre es el 0, si ya se eligió)
+    private boolean esLlave(int i) {
+        return hayLlavePrimaria && i == 0;
     }
     
     private String describir(Field f) {
         return f.getName() + "  [" + TIPOS[f.getFieldType()] + "]"
                 + (f.isOpcional() ? "" : "  (obligatorio)")
-                + (f.has_dft() ? "  (sin valor por defecto)" : "")
-                + (f.isIndexable() ? "  (indexado)" : "");
+                + (f.has_dft() ? "  (sin valor por defecto)" : "");
+        // el índice (único / no único) lo agrega actualizarLista
     }
 
     private void aviso(String mensaje) {
@@ -2268,17 +2347,125 @@ public class GUI extends javax.swing.JFrame {
         return nombre;
     }
 
-    private Field pedirCampo(String nombre, boolean opcional, boolean indexable, int tipo) {
+    private Field pedirCampo(String nombre, boolean opcional, int tipo) {
         campoResultado = null;
         nombrePendiente = nombre;
         opcionalPendiente = opcional;
-        indexablePendiente = indexable;
         JDialog[] dialogos = {DialogEntero, DialogTexto, DialogFecha, DialogDecimal, DialogBoolean};
         JDialog d = dialogos[tipo];
         d.pack();
         d.setLocationRelativeTo(this);
         d.setVisible(true);
         return campoResultado;
+    }
+
+    // ------------------------------------------------------------ índices de los campos
+
+    // Pone en el campo el índice elegido. Si es indexable pregunta si el índice es único o no único.
+    // Devuelve false si el usuario cerró la ventanita (no se hace nada).
+    private boolean aplicarIndice(Field f, boolean indexable, boolean unicoActual) {
+        if (!indexable) {
+            f.setIndice(false, false);
+            return true;
+        }
+        Boolean unico = preguntarUnico(f, unicoActual);
+        if (unico == null) {
+            return false;
+        }
+        f.setIndice(true, unico);
+        return true;
+    }
+
+    // ventanita "Único / No único" (igual que la de la política); null si la cierra
+    private Boolean preguntarUnico(Field f, boolean unicoActual) {
+        if (f instanceof BoolField) {
+            return false;   // solo tiene dos valores: su índice no puede ser único
+        }
+        String[] opciones = {"No único", "Único"};
+        int r = JOptionPane.showOptionDialog(this,
+                "¿Cómo es el índice de \"" + f.getName() + "\"?\n"
+                + "Único: no se pueden repetir valores (ej. Documento).\n"
+                + "No único: varios registros pueden tener el mismo valor (ej. EstadoReserva).",
+                "Tipo de índice",
+                JOptionPane.DEFAULT_OPTION,
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                opciones,
+                opciones[unicoActual ? 1 : 0]);
+        if (r == JOptionPane.CLOSED_OPTION) {
+            return null;
+        }
+        return r == 1;
+    }
+
+    // Con registros, lo único que se puede cambiar de un campo es su índice: crearlo, quitarlo o
+    // pasarlo de único a no único. Los registros no se reescriben: el árbol se arma leyendo el archivo.
+    private void cambiarIndiceConRegistros(int i) {
+        if (!registrosListos()) {
+            return;
+        }
+        Field f = campos.get(i);
+        if (i == 0) {
+            aviso("Este archivo ya tiene registros: la llave primaria no se puede modificar.\n"
+                    + "Solo se puede cambiar el índice de los otros campos (casilla \"Indexable\").");
+            return;
+        }
+        if (!txtModificarNombreCampo.getText().trim().equals(f.getName())
+                || cbxModificarTipoCampo.getSelectedIndex() != f.getFieldType()
+                || chkModificarObligatorio.isSelected() == f.isOpcional()) {
+            aviso("Este archivo ya tiene registros: de un campo solo se puede cambiar su índice (casilla \"Indexable\").\n"
+                    + "Volvé a seleccionar el campo en la lista para descartar los otros cambios.");
+            return;
+        }
+        boolean indexable = chkModificarIndexable.isSelected();
+        boolean unico = false;
+        if (indexable) {
+            Boolean u = preguntarUnico(f, f.isUnico());
+            if (u == null) {
+                return;
+            }
+            unico = u;
+        }
+        if (indexable == f.isIndexable() && unico == f.isUnico()) {
+            aviso("El índice de \"" + f.getName() + "\" no cambió.");
+            return;
+        }
+        try {
+            Indice nuevo = null;
+            if (indexable) {
+                // armo el árbol leyendo los registros; si es único y hay repetidos, se cancela
+                nuevo = new Indice(f.getName(), i, f, unico, false, Indice.ORDEN, archivoArbol(i));
+                ArrayList<String> repetidos = Registro.construirIndice(avail, campos, nuevo);
+                if (!repetidos.isEmpty()) {
+                    aviso("No se puede hacer único el índice de \"" + f.getName() + "\": estos registros tienen valores repetidos.\n\n"
+                            + String.join("\n", repetidos));
+                    return;
+                }
+            }
+            // saco el índice viejo de este campo (si tenía) y pongo el nuevo
+            for (int k = indices.size() - 1; k >= 0; k--) {
+                if (indices.get(k).campo == i) {
+                    indices.remove(k);
+                }
+            }
+            Files.deleteIfExists(archivoArbol(i).toPath());
+            if (nuevo != null) {
+                indices.add(nuevo);
+                nuevo.guardar();
+            }
+            // en la metadata solo cambia el byte "indexable" del campo: ocupa lo mismo,
+            // así que no se mueve el inicio de los registros
+            f.setIndice(indexable, unico);
+            Functions.writeFieldMetadata(archivo_actual, campos.toArray(new Field[0]));
+            actualizarLista();
+            actualizarVistas();   // la ventana del árbol B muestra un árbol por índice
+            Lista_Campos.setSelectedIndex(i);
+            JOptionPane.showMessageDialog(this, !indexable ? "Se quitó el índice de \"" + f.getName() + "\"."
+                    : "Índice " + (unico ? "único" : "no único") + " de \"" + f.getName() + "\" listo ("
+                    + nuevo.arbol.getCantidad() + " llaves).");
+        } catch (IOException | RuntimeException ex) {
+            aviso("No se pudo cambiar el índice: " + ex.getMessage());
+        }
     }
 
     private void guardarCampos() {
@@ -2290,6 +2477,12 @@ public class GUI extends javax.swing.JFrame {
             if (estructuraSinGuardar) {
                 if (hayRegistros()) {
                     aviso("Este archivo ya tiene registros: cambiar su estructura requiere reescribirlo registro por registro (pendiente de implementar).");
+                    return;
+                }
+                // el archivo tiene que tener exactamente una llave primaria (en disco es el primer campo)
+                if (!campos.isEmpty() && !hayLlavePrimaria) {
+                    aviso("Falta la llave primaria: no se guardó.\n"
+                            + "Seleccioná en la lista el campo que identifica cada registro y usá \"Hacer llave primaria\" (pestaña Modificar).");
                     return;
                 }
                 Functions.writeFieldMetadata(archivo_actual, campos.toArray(new Field[0]));
@@ -2304,12 +2497,8 @@ public class GUI extends javax.swing.JFrame {
                     LlavesForaneas.renombrarCampo(archivo_actual, r[0], r[1]);
                     renombresPendientes.remove(0);
                 }
-                if (llaveCambiada) {
-                    String base = archivo_actual.getName().replace(".dat", "");
-                    File indice = new File(archivo_actual.getParent(), base + ".indx");
-                    Functions.writeIndexHeader(indice, new IndexHeader(base, campos.get(0), true));
-                    llaveCambiada = false;
-                }
+                // los árboles se borran y se vuelven a armar con la estructura nueva
+                // (también cubre el cambio de llave primaria y los índices que se agregaron o quitaron)
                 borrarArchivosDeArbol(archivo_actual.getParentFile(), archivo_actual.getName().replace(".dat", ""));
                 estructuraSinGuardar = false;
                 prepararIndices();
@@ -2408,6 +2597,7 @@ public class GUI extends javax.swing.JFrame {
     private void archivoInvalido(String motivo) {
         archivo_actual = null;
         campos.clear();
+        hayLlavePrimaria = false;
         actualizarLista();
         txtArchivoActual.setText("[Archivo inválido!]");
         actualizarBotones();
@@ -2430,6 +2620,34 @@ public class GUI extends javax.swing.JFrame {
         jmiAvail.addActionListener(e -> mostrarVistaAvail());
         menuVer.add(jmiAvail);
         Menu_Bar.add(menuVer);
+    }
+
+    // opciones del menú Archivo que no están en el diseño de NetBeans (se agregan antes de "Salir")
+    private void configurarMenuArchivo() {
+        javax.swing.JMenuItem jmiPolitica = new javax.swing.JMenuItem("Cambiar política...");
+        jmiPolitica.addActionListener(e -> cambiarPolitica());
+        menuArchivo.insert(jmiPolitica, menuArchivo.getItemCount() - 1);
+    }
+
+    // Archivo > Cambiar política: se escribe al instante en el encabezado del archivo (no hace falta Guardar)
+    // y se usa desde el próximo registro que se introduzca, modifique o mueva
+    private void cambiarPolitica() {
+        if (archivo_actual == null || avail == null) {
+            aviso("No hay un archivo abierto.");
+            return;
+        }
+        try {
+            int actual = avail.getPolitica();
+            int nueva = elegirPoliticaAvail("La política actual es " + POLITICAS[actual] + ".\nElige la nueva política del avail list:", actual);
+            if (nueva == JOptionPane.CLOSED_OPTION || nueva == actual) {
+                return;
+            }
+            avail.setPolitica(nueva);
+            actualizarVistas();
+            JOptionPane.showMessageDialog(this, "Política cambiada de " + POLITICAS[actual] + " a " + POLITICAS[nueva] + ".");
+        } catch (IOException | RuntimeException ex) {
+            aviso("No se pudo cambiar la política: " + ex.getMessage());
+        }
     }
 
     // llamar después de cada operación que modifique los índices o el archivo de datos
@@ -2507,6 +2725,7 @@ public class GUI extends javax.swing.JFrame {
     private javax.swing.JComboBox<String> cbxModificarTipoCampo;
     private javax.swing.JComboBox<String> cbxTipoCampo;
     private javax.swing.JCheckBox chkCrearIndexable;
+    private javax.swing.JCheckBox chkCrearLlavePrimaria;
     private javax.swing.JCheckBox chkCrearObligatorio;
     private javax.swing.JCheckBox chkModificarIndexable;
     private javax.swing.JCheckBox chkModificarObligatorio;

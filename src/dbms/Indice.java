@@ -10,6 +10,11 @@ import java.util.ArrayList;
 /** Un índice: un campo + su árbol B en memoria + su archivo de índice. */
 public class Indice {
 
+    // Orden de TODOS los árboles B (tiene que ser par y >= 4: 4, 6, 8...).
+    // Para cambiarlo basta con cambiar este número: al abrir un archivo, si el orden guardado
+    // en su .arbol es distinto, el índice se reconstruye con el orden nuevo.
+    public static final int ORDEN = 6;
+
     public final String nombre;
     public final int campo;          // posición del campo dentro de la lista de campos
     public final Field field;

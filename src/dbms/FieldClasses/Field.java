@@ -101,11 +101,21 @@ public abstract class Field {
         this.foraneous = (byte)(valor ? 1 : 0);
     }
     
-    public boolean isIndexable() { 
-        return indexable == 1; }
-    
-    public void setIndexable(boolean valor) { 
-        this.indexable = (byte)(valor ? 1 : 0); 
+    // el byte "indexable" de la metadata dice qué índice tiene el campo:
+    //   0 = sin índice, 1 = índice no único, 2 = índice único
+    public boolean isIndexable() {
+        return indexable != 0; }
+
+    public boolean isUnico() {
+        return indexable == 2;
+    }
+
+    public void setIndexable(boolean valor) {
+        this.indexable = (byte)(valor ? 1 : 0);
+    }
+
+    public void setIndice(boolean indexable, boolean unico) {
+        this.indexable = (byte)(!indexable ? 0 : (unico ? 2 : 1));
     }
     
     public void setOpcional(boolean valor) { 

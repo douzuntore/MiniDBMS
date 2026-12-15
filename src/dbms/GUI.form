@@ -933,12 +933,13 @@
                                                   <Group type="103" groupAlignment="0" attributes="0">
                                                       <Component id="chkCrearIndexable" min="-2" max="-2" attributes="0"/>
                                                       <Component id="chkCrearObligatorio" min="-2" max="-2" attributes="0"/>
+                                                      <Component id="chkCrearLlavePrimaria" alignment="0" min="-2" max="-2" attributes="0"/>
                                                   </Group>
                                               </Group>
                                           </Group>
                                       </Group>
                                   </Group>
-                                  <EmptySpace min="121" pref="171" max="32767" attributes="0"/>
+                                  <EmptySpace min="121" pref="175" max="32767" attributes="0"/>
                               </Group>
                           </Group>
                         </DimensionLayout>
@@ -957,12 +958,14 @@
                                   <Component id="chkCrearObligatorio" min="-2" max="-2" attributes="0"/>
                                   <EmptySpace max="-2" attributes="0"/>
                                   <Component id="chkCrearIndexable" min="-2" max="-2" attributes="0"/>
-                                  <EmptySpace min="-2" pref="79" max="-2" attributes="0"/>
+                                  <EmptySpace type="separate" max="-2" attributes="0"/>
+                                  <Component id="chkCrearLlavePrimaria" min="-2" max="-2" attributes="0"/>
+                                  <EmptySpace min="-2" pref="41" max="-2" attributes="0"/>
                                   <Group type="103" groupAlignment="3" attributes="0">
                                       <Component id="Btn_Def_Valores" alignment="3" min="-2" max="-2" attributes="0"/>
                                       <Component id="Btn_Sin_Defecto" alignment="3" min="-2" max="-2" attributes="0"/>
                                   </Group>
-                                  <EmptySpace pref="75" max="32767" attributes="0"/>
+                                  <EmptySpace pref="83" max="32767" attributes="0"/>
                               </Group>
                           </Group>
                         </DimensionLayout>
@@ -1032,6 +1035,14 @@
                           </Properties>
                           <Events>
                             <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="chkCrearIndexableActionPerformed"/>
+                          </Events>
+                        </Component>
+                        <Component class="javax.swing.JCheckBox" name="chkCrearLlavePrimaria">
+                          <Properties>
+                            <Property name="text" type="java.lang.String" value="Es llavePrimaria?"/>
+                          </Properties>
+                          <Events>
+                            <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="chkCrearLlavePrimariaActionPerformed"/>
                           </Events>
                         </Component>
                       </SubComponents>
@@ -1507,6 +1518,9 @@
                   <Properties>
                     <Property name="text" type="java.lang.String" value="Ver Cruce de Archivos"/>
                   </Properties>
+                  <Events>
+                    <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnVerCruceActionPerformed"/>
+                  </Events>
                 </Component>
               </SubComponents>
             </Container>
