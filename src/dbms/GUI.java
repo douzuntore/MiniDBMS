@@ -5,6 +5,7 @@
 package dbms;
 
 import dbms.Arbol.Key;
+import dbms.Arbol.VistaArbol;
 import dbms.FieldClasses.*;
 import java.awt.BorderLayout;
 import java.io.File;
@@ -61,9 +62,12 @@ public class GUI extends javax.swing.JFrame {
     private final javax.swing.JLabel lblPagina = new javax.swing.JLabel(" ");
     private int registrosActivos=0;
 
-    // ---- vistas del árbol B y de la avail list (ventanas aparte para verlas mientras se trabaja con registros)
+    // ---- vistas del árbol B y de la avail list
     private JDialog ventanaAvail;
-    private VistaAvail vistaAvail;
+    private VistaAvail vistaAvail;    
+    private JDialog ventanaArbol;
+    private VistaArbol vistaArbol;
+
     /**
      * Creates new form GUI
      */
@@ -2297,6 +2301,32 @@ public class GUI extends javax.swing.JFrame {
             }
         }
     }
+
+    private void mostrarVistaArbol() {
+        if (ventanaArbol == null) {
+            vistaArbol = new VistaArbol();
+            ventanaArbol = new JDialog(this, "Árbol B", false);   // no modal: se ve mientras se insertan/borran registros
+            ventanaArbol.setDefaultCloseOperation(javax.swing.WindowConstants.HIDE_ON_CLOSE);
+            ventanaArbol.setContentPane(vistaArbol);
+            ventanaArbol.setSize(600, 500);
+            ventanaArbol.setLocationRelativeTo(this);
+        }
+        cargarVistaArbol();
+        ventanaArbol.setVisible(true);
+        ventanaArbol.toFront();
+    }
+
+    private void cargarVistaArbol() {
+        ArrayList<VistaArbol.Fuente> fuentes = new ArrayList<>();
+        if (archivo_actual != null) {
+            for (Indice ix : indices) {
+                String nombre = ix.primaria ? "Llave primaria: " + ix.nombre
+                        : ix.nombre + (ix.unico ? "" : " (no único)");
+                fuentes.add(new VistaArbol.Fuente(nombre, ix.arbol, ix.field, ix.unico));
+            }
+        }
+        vistaArbol.actualizar(fuentes);
+    }
     
     private void ocultarPaneles() {
         
@@ -2323,6 +2353,7 @@ public class GUI extends javax.swing.JFrame {
         jmiArbol.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_B,
                 java.awt.event.InputEvent.CTRL_DOWN_MASK));
         menuVer.add(jmiArbol);
+        jmiArbol.addActionListener(e -> mostrarVistaArbol());
         javax.swing.JMenuItem jmiAvail = new javax.swing.JMenuItem("Avail list");
         jmiAvail.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_L,
                 java.awt.event.InputEvent.CTRL_DOWN_MASK));
@@ -2335,6 +2366,9 @@ public class GUI extends javax.swing.JFrame {
     private void actualizarVistas() {
         if (ventanaAvail != null && ventanaAvail.isVisible()) {
             cargarVistaAvail();
+        }
+        if (ventanaArbol != null && ventanaArbol.isVisible()) {
+            cargarVistaArbol();
         }
     }
 
