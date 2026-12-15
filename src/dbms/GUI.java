@@ -67,6 +67,8 @@ public class GUI extends javax.swing.JFrame {
     private VistaAvail vistaAvail;    
     private JDialog ventanaArbol;
     private VistaArbol vistaArbol;
+    private JDialog ventanaEspacio;
+    private VistaEspacio vistaEspacio;
 
     /**
      * Creates new form GUI
@@ -2429,6 +2431,11 @@ public class GUI extends javax.swing.JFrame {
                 java.awt.event.InputEvent.CTRL_DOWN_MASK));
         jmiAvail.addActionListener(e -> mostrarVistaAvail());
         menuVer.add(jmiAvail);
+        javax.swing.JMenuItem jmiEspacio = new javax.swing.JMenuItem("Información del archivo");
+        jmiEspacio.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_E,
+                java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        jmiEspacio.addActionListener(e -> mostrarVistaEspacio());
+        menuVer.add(jmiEspacio);
         Menu_Bar.add(menuVer);
     }
 
@@ -2439,6 +2446,9 @@ public class GUI extends javax.swing.JFrame {
         }
         if (ventanaArbol != null && ventanaArbol.isVisible()) {
             cargarVistaArbol();
+        }
+        if (ventanaEspacio != null && ventanaEspacio.isVisible()) {
+            cargarVistaEspacio();
         }
     }
 
@@ -2458,6 +2468,28 @@ public class GUI extends javax.swing.JFrame {
 
     private void cargarVistaAvail() {
         vistaAvail.actualizar(archivo_actual != null ? avail : null);
+    }
+
+    private void mostrarVistaEspacio() {
+        if (ventanaEspacio == null) {
+            vistaEspacio = new VistaEspacio();
+            ventanaEspacio = new JDialog(this, "Información del archivo", false);   // no modal, igual que las otras vistas
+            ventanaEspacio.setDefaultCloseOperation(javax.swing.WindowConstants.HIDE_ON_CLOSE);
+            ventanaEspacio.setContentPane(vistaEspacio);
+            ventanaEspacio.setSize(480, 260);
+            ventanaEspacio.setLocationRelativeTo(this);
+        }
+        cargarVistaEspacio();
+        ventanaEspacio.setVisible(true);
+        ventanaEspacio.toFront();
+    }
+
+    private void cargarVistaEspacio() {
+        if (archivo_actual != null) {
+            vistaEspacio.actualizar(archivo_actual.getName(), avail);
+        } else {
+            vistaEspacio.actualizar(null, null);
+        }
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
