@@ -191,6 +191,55 @@ public class AvailList {
         return total;
     }
 
+    // indicadores de espacio del archivo (para la vista "Espacio del archivo")
+    public static class Espacio {
+        public long tamanioTotal;      // bytes de todo el archivo
+        public long encabezado;        // encabezado + metadatos (donde empiezan los registros)
+        public int activos;            // registros activos encontrados al recorrer el archivo
+        public long bytesActivos;      // lo que ocupan en disco (con tamaño, estado, relleno y tamaño final)
+        public int huecos;             // huecos en la avail list
+        public long bytesLibres;       // suma de los huecos de la avail list
+        public long huecoMayor;
+
+        // lo que hay después del encabezado: registros activos + huecos
+        public long areaRegistros() {
+            return tamanioTotal - encabezado;
+        }
+
+        // porcentaje del área de registros que está en huecos
+        public double fragmentacion() {
+            long area = areaRegistros();
+            return area <= 0 ? 0 : 100.0 * bytesLibres / area;
+        }
+    }
+
+    // recorre todos los bloques una vez (con el archivo abierto una sola vez) y suma la avail list
+    public Espacio medirEspacio() throws IOException {
+        Espacio e = new Espacio();
+        try (RandomAccessFile raf = new RandomAccessFile(archivo, "r")) {
+            e.tamanioTotal = raf.length();
+            e.encabezado = inicioRegistros(raf);
+            long pos = e.encabezado;
+            while (pos < e.tamanioTotal) {
+                int tam = leerInt(raf, pos);
+                if (tam < TAM_MIN_HUECO || pos + tam > e.tamanioTotal) {
+                    throw new IOException("El archivo está dañado: bloque inválido en " + pos);
+                }
+                if (leerByte(raf, pos + 4) == ACTIVO) {
+                    e.activos++;
+                    e.bytesActivos += tam;
+                }
+                pos += tam;
+            }
+        }
+        for (Hueco h : listarHuecos()) {
+            e.huecos++;
+            e.bytesLibres += h.size;
+            e.huecoMayor = Math.max(e.huecoMayor, h.size);
+        }
+        return e;
+    }
+
     public int getPolitica() throws IOException {
         try (RandomAccessFile raf = new RandomAccessFile(archivo, "r")) {
             return leerByte(raf, POS_POLITICA);

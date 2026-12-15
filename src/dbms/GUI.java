@@ -70,6 +70,8 @@ public class GUI extends javax.swing.JFrame {
     private VistaAvail vistaAvail;    
     private JDialog ventanaArbol;
     private VistaArbol vistaArbol;
+    private JDialog ventanaEspacio;
+    private VistaEspacio vistaEspacio;
 
     /**
      * Creates new form GUI
@@ -91,6 +93,7 @@ public class GUI extends javax.swing.JFrame {
         });
 
         btnBorrarRegsitro.addActionListener(this::btnBorrarRegistroActionPerformed);
+        btnVerCruce.addActionListener(this::btnVerCruceActionPerformed);
        
         configurarPaginacion();
         configurarVistas();
@@ -1796,6 +1799,29 @@ public class GUI extends javax.swing.JFrame {
         return nombre;
     }
 
+    // cruce del archivo abierto con otro, usando las relaciones de las llaves foráneas
+    private void btnVerCruceActionPerformed(java.awt.event.ActionEvent evt) {
+        btnVerCruce.setSelected(false);
+        if (!registrosListos()) {
+            return;
+        }
+        try {
+            ArrayList<LlavesForaneas.Relacion> relaciones = LlavesForaneas.relaciones(archivo_actual);
+            if (relaciones.isEmpty()) {
+                aviso("Este archivo no tiene llaves foráneas hacia otros archivos, y ningún archivo tiene una hacia él.\n"
+                        + "Definí una llave foránea en la pestaña Campos para poder cruzarlos.");
+                return;
+            }
+            JDialog d = new JDialog(this, "Cruce de archivos", true);
+            d.setContentPane(new VistaCruce(archivo_actual, relaciones));
+            d.setSize(950, 520);
+            d.setLocationRelativeTo(this);
+            d.setVisible(true);
+        } catch (IOException | RuntimeException ex) {
+            aviso("No se pudo preparar el cruce: " + ex.getMessage());
+        }
+    }
+
     private boolean registrosListos() {
         if (archivo_actual == null || avail == null) {
             aviso("No hay un archivo abierto.");
@@ -2619,6 +2645,11 @@ public class GUI extends javax.swing.JFrame {
                 java.awt.event.InputEvent.CTRL_DOWN_MASK));
         jmiAvail.addActionListener(e -> mostrarVistaAvail());
         menuVer.add(jmiAvail);
+        javax.swing.JMenuItem jmiEspacio = new javax.swing.JMenuItem("Información del archivo");
+        jmiEspacio.setAccelerator(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_E,
+                java.awt.event.InputEvent.CTRL_DOWN_MASK));
+        jmiEspacio.addActionListener(e -> mostrarVistaEspacio());
+        menuVer.add(jmiEspacio);
         Menu_Bar.add(menuVer);
     }
 
@@ -2658,6 +2689,9 @@ public class GUI extends javax.swing.JFrame {
         if (ventanaArbol != null && ventanaArbol.isVisible()) {
             cargarVistaArbol();
         }
+        if (ventanaEspacio != null && ventanaEspacio.isVisible()) {
+            cargarVistaEspacio();
+        }
     }
 
     private void mostrarVistaAvail() {
@@ -2676,6 +2710,28 @@ public class GUI extends javax.swing.JFrame {
 
     private void cargarVistaAvail() {
         vistaAvail.actualizar(archivo_actual != null ? avail : null);
+    }
+
+    private void mostrarVistaEspacio() {
+        if (ventanaEspacio == null) {
+            vistaEspacio = new VistaEspacio();
+            ventanaEspacio = new JDialog(this, "Información del archivo", false);   // no modal, igual que las otras vistas
+            ventanaEspacio.setDefaultCloseOperation(javax.swing.WindowConstants.HIDE_ON_CLOSE);
+            ventanaEspacio.setContentPane(vistaEspacio);
+            ventanaEspacio.setSize(480, 260);
+            ventanaEspacio.setLocationRelativeTo(this);
+        }
+        cargarVistaEspacio();
+        ventanaEspacio.setVisible(true);
+        ventanaEspacio.toFront();
+    }
+
+    private void cargarVistaEspacio() {
+        if (archivo_actual != null) {
+            vistaEspacio.actualizar(archivo_actual.getName(), avail);
+        } else {
+            vistaEspacio.actualizar(null, null);
+        }
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

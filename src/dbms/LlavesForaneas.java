@@ -1,5 +1,6 @@
 package dbms;
 
+import dbms.Arbol.Key;
 import dbms.FieldClasses.Field;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -454,7 +455,194 @@ public class LlavesForaneas {
         limpiarCache();
     }
 
-  
+
+    // 6. cruce de archivos (botón "Ver Cruce de Archivos")
+    //
+    // Las relaciones salen de las llaves foráneas declaradas. Desde el archivo abierto (A) hay dos tipos:
+    //   - A.campo -> llave primaria de B (A tiene la llave foránea): cada registro de A tiene a lo sumo uno en B.
+    //   - llave primaria de A <- B.campo (B tiene la llave foránea hacia A): cada registro de A puede tener varios en B.
+    // En los dos casos se recorre A registro por registro y cada valor se busca en un índice de B.
+
+    public static class Relacion {
+        public final String archivoA, campoA;    // el archivo abierto (el que se recorre)
+        public final String archivoB, campoB;    // el otro (en el que se busca con su índice)
+        public final boolean haciaA;              // true: B tiene la llave foránea hacia A
+        public final String tipo;                 // "1:1", "N:1" o "1:N"
+
+        public Relacion(String archivoA, String campoA, String archivoB, String campoB, boolean haciaA, String tipo) {
+            this.archivoA = archivoA;
+            this.campoA = campoA;
+            this.archivoB = archivoB;
+            this.campoB = campoB;
+            this.haciaA = haciaA;
+            this.tipo = tipo;
+        }
+
+        @Override
+        public String toString() {
+            return archivoA + "." + campoA + (haciaA ? "  <-  " : "  ->  ") + archivoB + "." + campoB + "   (" + tipo + ")";
+        }
+    }
+
+    public static ArrayList<Relacion> relaciones(File datA) throws IOException {
+        ArrayList<Relacion> lista = new ArrayList<>();
+        String a = nombreBase(datA);
+        ArrayList<Field> camposA = camposDe(datA);
+        for (Referencia ref : cargar(datA)) {
+            String tipo = posicion(camposA, ref.campo) == 0 ? "1:1" : "N:1";
+            lista.add(new Relacion(a, ref.campo, ref.archivoDestino, ref.campoDestino, false, tipo));
+        }
+        for (File fk : archivosFk(datA)) {
+            for (Referencia ref : leerFk(fk)) {
+                if (ref.archivoDestino.equalsIgnoreCase(a)) {
+                    File datB = archivoDat(datA, nombreBase(fk));
+                    String tipo = datB.exists() && posicion(camposDe(datB), ref.campo) == 0 ? "1:1" : "1:N";
+                    lista.add(new Relacion(a, ref.campoDestino, nombreBase(fk), ref.campo, true, tipo));
+                }
+            }
+        }
+        return lista;
+    }
+
+    // el resultado guarda solo los offsets de cada pareja; los registros se leen de a una página
+    public static class Cruce {
+        public final Relacion relacion;
+        public final ArrayList<String> columnas = new ArrayList<>();
+        final File datA, datB;
+        final ArrayList<Field> camposA, camposB;
+        final ArrayList<int[]> filas = new ArrayList<>();   // {offset en A, offset en B o -1 si no tiene}
+        public int leidosA, busquedas, nodosVisitados, sinCoincidencia;
+        public boolean indiceTemporal;
+        public long nanos;
+
+        Cruce(Relacion relacion, File datA, ArrayList<Field> camposA, File datB, ArrayList<Field> camposB) {
+            this.relacion = relacion;
+            this.datA = datA;
+            this.camposA = camposA;
+            this.datB = datB;
+            this.camposB = camposB;
+            for (Field f : camposA) {
+                columnas.add(relacion.archivoA + "." + f.getName());
+            }
+            for (Field f : camposB) {
+                columnas.add(relacion.archivoB + "." + f.getName());
+            }
+        }
+
+        public int cantidadFilas() {
+            return filas.size();
+        }
+
+        // lee del disco las filas [desde, hasta)
+        public ArrayList<String[]> leerFilas(int desde, int hasta) throws IOException {
+            AvailList avA = new AvailList(datA);
+            AvailList avB = new AvailList(datB);
+            ArrayList<String[]> out = new ArrayList<>();
+            for (int i = desde; i < Math.min(hasta, filas.size()); i++) {
+                int[] par = filas.get(i);
+                String[] a = Registro.leer(avA, camposA, par[0]).comoTextos();
+                String[] b;
+                if (par[1] < 0) {
+                    b = new String[camposB.size()];
+                    java.util.Arrays.fill(b, "");
+                    b[0] = "(sin coincidencia)";
+                } else {
+                    b = Registro.leer(avB, camposB, par[1]).comoTextos();
+                }
+                String[] fila = new String[a.length + b.length];
+                System.arraycopy(a, 0, fila, 0, a.length);
+                System.arraycopy(b, 0, fila, a.length, b.length);
+                out.add(fila);
+            }
+            return out;
+        }
+    }
+
+    // incluirSinCoincidencia: también los registros de A que no tienen ninguno en B
+    public static Cruce cruzar(File datA, Relacion rel, boolean incluirSinCoincidencia) throws IOException {
+        File datB = archivoDat(datA, rel.archivoB);
+        if (!datB.exists()) {
+            throw new IllegalStateException("No existe el archivo \"" + rel.archivoB + "\" en " + datB.getParent() + ".");
+        }
+        Cruce c = new Cruce(rel, datA, camposDe(datA), datB, camposDe(datB));
+        int ca = posicion(c.camposA, rel.campoA);
+        int cb = posicion(c.camposB, rel.campoB);
+        if (ca < 0 || cb < 0) {
+            throw new IllegalStateException("La relación usa el campo \""
+                    + (ca < 0 ? rel.archivoA + "." + rel.campoA : rel.archivoB + "." + rel.campoB) + "\", que ya no existe.");
+        }
+        int ta = c.camposA.get(ca).getFieldType();
+        int tb = c.camposB.get(cb).getFieldType();
+        if (ta != tb) {
+            throw new IllegalArgumentException("No se pueden cruzar: " + rel.archivoA + "." + rel.campoA + " es de tipo "
+                    + TIPOS[ta] + " y " + rel.archivoB + "." + rel.campoB + " es de tipo " + TIPOS[tb] + ".");
+        }
+
+        long t0 = System.nanoTime();
+        // el archivo abierto puede tener índices sin guardar, así que si B es el mismo archivo uso uno temporal
+        boolean mismo = datB.getAbsoluteFile().equals(datA.getAbsoluteFile());
+        Indice ix = null;
+        if (!mismo && !rel.haciaA) {
+            ix = abrirDestino(datA, new Referencia(rel.campoA, rel.archivoB, rel.campoB)).pk;   // el mismo de la validación
+        } else if (!mismo) {
+            ix = indiceGuardado(datB, c.camposB, cb);
+        }
+        if (ix == null) {
+            ix = new Indice(rel.campoB, cb, c.camposB.get(cb), cb == 0, cb == 0, 6, archivoArbol(datB, cb));
+            ArrayList<Indice> uno = new ArrayList<>();
+            uno.add(ix);
+            Registro.reconstruirIndices(new AvailList(datB), c.camposB, uno);   // solo en memoria, no se guarda
+            c.indiceTemporal = true;
+        }
+
+        AvailList avA = new AvailList(datA);
+        ix.arbol.resetMetricas();
+        for (int off = Registro.primerActivo(avA); off != -1; off = Registro.siguienteActivo(avA, off)) {
+            c.leidosA++;
+            Object v = Registro.leer(avA, c.camposA, off).get(ca);
+            int antes = c.filas.size();
+            if (v != null) {
+                c.busquedas++;
+                if (ix.unico) {
+                    Key k = ix.buscar(v);
+                    if (k != null) {
+                        c.filas.add(new int[]{off, k.getOffset()});
+                    }
+                } else {
+                    for (Key k : ix.buscarTodos(v)) {
+                        c.filas.add(new int[]{off, k.getOffset()});
+                    }
+                }
+            }
+            if (c.filas.size() == antes) {
+                c.sinCoincidencia++;
+                if (incluirSinCoincidencia) {
+                    c.filas.add(new int[]{off, -1});
+                }
+            }
+        }
+        c.nodosVisitados = ix.arbol.getNodosVisitados();
+        c.nanos = System.nanoTime() - t0;
+        return c;
+    }
+
+    // el árbol guardado del campo si existe y está al día; si no, null
+    private static Indice indiceGuardado(File dat, ArrayList<Field> campos, int ci) throws IOException {
+        Field f = campos.get(ci);
+        File arbol = archivoArbol(dat, ci);
+        if (!(ci == 0 || f.isIndexable()) || !arbol.exists()) {
+            return null;
+        }
+        try {
+            Indice ix = new Indice(f.getName(), ci, f, ci == 0, ci == 0, 6, arbol);
+            ix.cargar();
+            return ix.arbol.getCantidad() == new AvailList(dat).getCantidadRegistros() ? ix : null;
+        } catch (IOException ex) {
+            return null;
+        }
+    }
+
+
     // ayudas pequeñas
 
 
