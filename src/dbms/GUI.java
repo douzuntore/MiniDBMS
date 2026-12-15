@@ -80,8 +80,6 @@ public class GUI extends javax.swing.JFrame {
      */
     public GUI() {
         
-        Functions.test();
-        
         initComponents();
 
         // la X de la ventana hace lo mismo que Archivo > Salir: con EXIT_ON_CLOSE (lo que pone
@@ -2954,7 +2952,7 @@ public class GUI extends javax.swing.JFrame {
             ventanaEspacio = new JDialog(this, "Información del archivo", false);   // no modal, igual que las otras vistas
             ventanaEspacio.setDefaultCloseOperation(javax.swing.WindowConstants.HIDE_ON_CLOSE);
             ventanaEspacio.setContentPane(vistaEspacio);
-            ventanaEspacio.setSize(480, 260);
+            ventanaEspacio.setSize(520, 300);
             ventanaEspacio.setLocationRelativeTo(this);
         }
         cargarVistaEspacio();

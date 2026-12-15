@@ -59,6 +59,8 @@ public class VistaEspacio extends JPanel {
             modelo.addRow(new Object[]{"Huecos en la avail list", String.format("%,d", e.huecos)});
             modelo.addRow(new Object[]{"Bytes libres", bytes(e.bytesLibres)
                 + (e.huecos > 0 ? "  (hueco más grande: " + bytes(e.huecoMayor) + ")" : "")});
+            modelo.addRow(new Object[]{"Tamaño mínimo de hueco", bytes(avail.getTamMinHueco())
+                + "  (un sobrante más chico queda como relleno)"});
             modelo.addRow(new Object[]{"Fragmentación", String.format("%.2f %%", e.fragmentacion())});
             tabla.getColumnModel().getColumn(0).setPreferredWidth(170);
             tabla.getColumnModel().getColumn(1).setPreferredWidth(260);
@@ -67,6 +69,10 @@ public class VistaEspacio extends JPanel {
             int enEncabezado = avail.getCantidadRegistros();
             if (enEncabezado != e.activos) {
                 nota += "<br>Ojo: el encabezado dice " + enEncabezado + " registros activos y en el archivo hay " + e.activos + ".";
+            }
+            long libresEncabezado = avail.bytesLibres();   // el contador que se guarda en el encabezado
+            if (libresEncabezado != e.bytesLibres) {
+                nota += "<br>Ojo: el encabezado dice " + libresEncabezado + " bytes libres y los huecos de la avail list suman " + e.bytesLibres + ".";
             }
             long sinLista = e.areaRegistros() - e.bytesActivos - e.bytesLibres;
             if (sinLista != 0) {

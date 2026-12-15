@@ -511,16 +511,21 @@ public class Registro {
         for (Indice ix : indices) {
             ix.vaciar();
         }
-        int off = primerActivo(av);
-        while (off != -1) {
-            Registro r = leer(av, campos, off);
-            for (Indice ix : indices) {
-                Object v = r.datos.get(ix.campo);
-                if (v != null) {
-                    ix.arbol.insert(ix.llave(v, off));
+        av.iniciarLote("r");   // se lee todo el archivo: queda abierto hasta terminar
+        try {
+            int off = primerActivo(av);
+            while (off != -1) {
+                Registro r = leer(av, campos, off);
+                for (Indice ix : indices) {
+                    Object v = r.datos.get(ix.campo);
+                    if (v != null) {
+                        ix.arbol.insert(ix.llave(v, off));
+                    }
                 }
+                off = siguienteActivo(av, off);
             }
-            off = siguienteActivo(av, off);
+        } finally {
+            av.terminarLote();
         }
     }
 
@@ -533,20 +538,25 @@ public class Registro {
     public static ArrayList<String> construirIndice(AvailList av, ArrayList<Field> campos, Indice ix) throws IOException {
         ArrayList<String> repetidos = new ArrayList<>();
         ix.vaciar();
-        int off = primerActivo(av);
-        while (off != -1) {
-            Registro r = leer(av, campos, off);
-            Object v = r.datos.get(ix.campo);
-            // insert devuelve false si la llave ya estaba (solo pasa en un índice único)
-            if (v != null && !ix.arbol.insert(ix.llave(v, off))) {
-                if (repetidos.size() == 20) {
-                    repetidos.add("... y más");
-                    break;
+        av.iniciarLote("r");   // se lee todo el archivo: queda abierto hasta terminar
+        try {
+            int off = primerActivo(av);
+            while (off != -1) {
+                Registro r = leer(av, campos, off);
+                Object v = r.datos.get(ix.campo);
+                // insert devuelve false si la llave ya estaba (solo pasa en un índice único)
+                if (v != null && !ix.arbol.insert(ix.llave(v, off))) {
+                    if (repetidos.size() == 20) {
+                        repetidos.add("... y más");
+                        break;
+                    }
+                    repetidos.add(campos.get(0).getName() + " = " + formatear(r.datos.get(0))
+                            + "  repite  " + ix.field.getName() + " = " + formatear(v));
                 }
-                repetidos.add(campos.get(0).getName() + " = " + formatear(r.datos.get(0))
-                        + "  repite  " + ix.field.getName() + " = " + formatear(v));
+                off = siguienteActivo(av, off);
             }
-            off = siguienteActivo(av, off);
+        } finally {
+            av.terminarLote();
         }
         return repetidos;
     }

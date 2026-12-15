@@ -636,7 +636,7 @@ public class LlavesForaneas {
             ix = indiceGuardado(datB, c.camposB, cb);
         }
         if (ix == null) {
-            ix = new Indice(rel.campoB, cb, c.camposB.get(cb), cb == 0, cb == 0, 6, archivoArbol(datB, cb));
+            ix = new Indice(rel.campoB, cb, c.camposB.get(cb), cb == 0, cb == 0, Indice.ORDEN, archivoArbol(datB, cb));
             ArrayList<Indice> uno = new ArrayList<>();
             uno.add(ix);
             Registro.reconstruirIndices(new AvailList(datB), c.camposB, uno);   // solo en memoria, no se guarda
@@ -645,29 +645,34 @@ public class LlavesForaneas {
 
         AvailList avA = new AvailList(datA);
         ix.arbol.resetMetricas();
-        for (int off = Registro.primerActivo(avA); off != -1; off = Registro.siguienteActivo(avA, off)) {
-            c.leidosA++;
-            Object v = Registro.leer(avA, c.camposA, off).get(ca);
-            int antes = c.filas.size();
-            if (v != null) {
-                c.busquedas++;
-                if (ix.unico) {
-                    Key k = ix.buscar(v);
-                    if (k != null) {
-                        c.filas.add(new int[]{off, k.getOffset()});
+        avA.iniciarLote("r");   // A se recorre completo: queda abierto hasta terminar
+        try {
+            for (int off = Registro.primerActivo(avA); off != -1; off = Registro.siguienteActivo(avA, off)) {
+                c.leidosA++;
+                Object v = Registro.leer(avA, c.camposA, off).get(ca);
+                int antes = c.filas.size();
+                if (v != null) {
+                    c.busquedas++;
+                    if (ix.unico) {
+                        Key k = ix.buscar(v);
+                        if (k != null) {
+                            c.filas.add(new int[]{off, k.getOffset()});
+                        }
+                    } else {
+                        for (Key k : ix.buscarTodos(v)) {
+                            c.filas.add(new int[]{off, k.getOffset()});
+                        }
                     }
-                } else {
-                    for (Key k : ix.buscarTodos(v)) {
-                        c.filas.add(new int[]{off, k.getOffset()});
+                }
+                if (c.filas.size() == antes) {
+                    c.sinCoincidencia++;
+                    if (incluirSinCoincidencia) {
+                        c.filas.add(new int[]{off, -1});
                     }
                 }
             }
-            if (c.filas.size() == antes) {
-                c.sinCoincidencia++;
-                if (incluirSinCoincidencia) {
-                    c.filas.add(new int[]{off, -1});
-                }
-            }
+        } finally {
+            avA.terminarLote();
         }
         c.nodosVisitados = ix.arbol.getNodosVisitados();
         c.nanos = System.nanoTime() - t0;
@@ -682,7 +687,8 @@ public class LlavesForaneas {
             return null;
         }
         try {
-            Indice ix = new Indice(f.getName(), ci, f, ci == 0, ci == 0, 6, arbol);
+            // el árbol guardado de un índice único tiene llaves sin offset: hay que abrirlo como único
+            Indice ix = new Indice(f.getName(), ci, f, ci == 0 || f.isUnico(), ci == 0, Indice.ORDEN, arbol);
             ix.cargar();
             return ix.arbol.getCantidad() == new AvailList(dat).getCantidadRegistros() ? ix : null;
         } catch (IOException ex) {
