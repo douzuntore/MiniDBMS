@@ -41,6 +41,7 @@ public class GUI extends javax.swing.JFrame {
     private Field campoResultado;
     private String nombrePendiente;
     private boolean opcionalPendiente;
+    private boolean indexablePendiente;
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(GUI.class.getName());
     private boolean llaveCambiada = false;
     // campos renombrados que todavía no se guardaron, en orden: {nombre viejo, nombre nuevo}.
@@ -1183,7 +1184,7 @@ public class GUI extends javax.swing.JFrame {
     private void EnteroAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_EnteroAceptarActionPerformed
         int valor = (int) EnteroJSpinner.getValue();
         try {
-            campoResultado = new IntField(nombrePendiente, opcionalPendiente, false, valor);
+            campoResultado = new IntField(nombrePendiente, opcionalPendiente, indexablePendiente, valor);
         } catch (IllegalArgumentException ex) {
             avisoEn(DialogEntero, ex.getMessage());
             return;
@@ -1205,7 +1206,7 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         try {
-            campoResultado = new TextField(nombrePendiente, opcionalPendiente, false, max, defecto);
+            campoResultado = new TextField(nombrePendiente, opcionalPendiente, indexablePendiente, max, defecto);
         } catch (IllegalArgumentException ex) {
             avisoEn(DialogTexto, ex.getMessage());
             return;
@@ -1231,7 +1232,7 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         try {
-            campoResultado = new DecimalField(nombrePendiente, opcionalPendiente, false, valor);
+            campoResultado = new DecimalField(nombrePendiente, opcionalPendiente, indexablePendiente, valor);
         } catch (IllegalArgumentException ex) {
             avisoEn(DialogDecimal, ex.getMessage());
             return;
@@ -1250,7 +1251,7 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         try {
-            campoResultado = new DateField(nombrePendiente, opcionalPendiente, false, (short) anio, (byte) mes, (byte) dia);
+            campoResultado = new DateField(nombrePendiente, opcionalPendiente, indexablePendiente, (short) anio, (byte) mes, (byte) dia);
         } catch (IllegalArgumentException ex) {
             avisoEn(DialogFecha, ex.getMessage());
             return;
@@ -1261,7 +1262,7 @@ public class GUI extends javax.swing.JFrame {
     private void BooleanoAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BooleanoAceptarActionPerformed
         boolean valor = "True".equals(BooleandoTFCmbBox.getSelectedItem());
         try {
-            campoResultado = new BoolField(nombrePendiente, opcionalPendiente, false, valor);
+            campoResultado = new BoolField(nombrePendiente, opcionalPendiente, indexablePendiente, valor);
         } catch (IllegalArgumentException ex) {
             avisoEn(DialogBoolean, ex.getMessage());
             return;
@@ -1277,7 +1278,7 @@ public class GUI extends javax.swing.JFrame {
         if (nombre == null) {
             return;
         }
-        Field nuevo = pedirCampo(nombre, !chkCrearObligatorio.isSelected(), !chkCrearIndexable.isSelected(), cbxTipoCampo.getSelectedIndex());
+        Field nuevo = pedirCampo(nombre, !chkCrearObligatorio.isSelected(), chkCrearIndexable.isSelected(), cbxTipoCampo.getSelectedIndex());
         if (nuevo == null) {
             return;
         }
@@ -1309,19 +1310,16 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         boolean opcional = i == 0 ? false : !chkModificarObligatorio.isSelected();
-        boolean indexable = i == 0 ? true : !chkModificarIndexable.isSelected();
+        boolean indexable = i == 0 ? true : chkModificarIndexable.isSelected();   // la llave primaria siempre tiene índice
         Field nuevo;
         if (chkModificarSinDefecto.isSelected()) {
             if (!opcional && i != 0) {
                 aviso("Un campo sin valor por defecto tiene que permitir vacío.\nDesmarcá \"Obligatorio\" o quitá \"Sin valor por defecto\".");
                 return;
             }
-            nuevo = crearCampoSinDefecto(nombre, opcional, tipo, actual.isIndexable());
+            nuevo = crearCampoSinDefecto(nombre, opcional, tipo, indexable);
         } else {
             nuevo = pedirCampo(nombre, opcional, indexable, tipo);
-            if (nuevo != null) {
-                nuevo.setIndexable(actual.isIndexable());
-            }
         }
         if (nuevo == null) {
             return;
@@ -1416,7 +1414,7 @@ public class GUI extends javax.swing.JFrame {
         cbxModificarTipoCampo.setSelectedIndex(f.getFieldType());
         chkModificarObligatorio.setSelected(!f.isOpcional());
         chkModificarObligatorio.setEnabled(i != 0);
-        chkModificarIndexable.setSelected(!f.isOpcional());
+        chkModificarIndexable.setSelected(i == 0 || f.isIndexable());
         chkModificarIndexable.setEnabled(i != 0);
     }//GEN-LAST:event_Lista_CamposValueChanged
 
@@ -1460,7 +1458,7 @@ public class GUI extends javax.swing.JFrame {
             aviso("Un campo sin valor por defecto tiene que permitir vacío.\nDesmarcá \"Obligatorio\" o usá \"Crear con valor por defecto\".");
             return;
         }
-        Field nuevo = crearCampoSinDefecto(nombre, true, cbxTipoCampo.getSelectedIndex(), false);
+        Field nuevo = crearCampoSinDefecto(nombre, true, cbxTipoCampo.getSelectedIndex(), chkCrearIndexable.isSelected());
         if (nuevo == null) {
             return;
         }
@@ -2152,7 +2150,8 @@ public class GUI extends javax.swing.JFrame {
     private String describir(Field f) {
         return f.getName() + "  [" + TIPOS[f.getFieldType()] + "]"
                 + (f.isOpcional() ? "" : "  (obligatorio)")
-                + (f.has_dft() ? "  (sin valor por defecto)" : "");
+                + (f.has_dft() ? "  (sin valor por defecto)" : "")
+                + (f.isIndexable() ? "  (indexado)" : "");
     }
 
     private void aviso(String mensaje) {
@@ -2197,6 +2196,7 @@ public class GUI extends javax.swing.JFrame {
         campoResultado = null;
         nombrePendiente = nombre;
         opcionalPendiente = opcional;
+        indexablePendiente = indexable;
         JDialog[] dialogos = {DialogEntero, DialogTexto, DialogFecha, DialogDecimal, DialogBoolean};
         JDialog d = dialogos[tipo];
         d.pack();
