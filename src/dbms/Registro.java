@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Objects;
 
 /**
  * Un registro de longitud variable. NO tiene nada de interfaz gráfica: la GUI le pasa textos
@@ -325,6 +326,58 @@ public class Registro {
         } catch (RuntimeException e) {
             av.liberar(off); // no dejar un registro huérfano sin índices
             throw e;
+        }
+        this.offset = off;
+        return off;
+    }
+
+    /**
+     * Modificar: this trae los valores nuevos (ya validados por el constructor) y viejo es el
+     * registro que está guardado ahora (leído con leer(), así trae su offset).
+     *  1. valida que los índices únicos incluyendo la llave primaria no queden repetidos;
+     *  2. AvailList lo reescribe en el mismo lugar si alcanza, o lo mueve si no ;
+     *  3. actualiza todos los índices:
+     *      si el valor cambió: se borra la llave vieja y se inserta la nueva;
+     *      si el valor es igual pero el registro se movió: en un índice único solo se actualiza
+     *      el offset; en uno no único el offset es parte de la llave, así que se borra y se inserta.
+     * Devuelve el offset donde quedó.
+   
+     */
+    public int modificar(AvailList av, ArrayList<Indice> indices, Registro viejo) throws IOException {
+        for (Indice ix : indices) {
+            Object v = datos.get(ix.campo);
+            if (v == null) {
+                if (ix.primaria) {
+                    throw new IllegalArgumentException("La llave primaria no puede estar vacía.");
+                }
+                continue;
+            }
+            // si el valor no cambió, la llave que encuentra es la del mismo registro: no es repetida
+            if (ix.unico && !Objects.equals(v, viejo.datos.get(ix.campo)) && ix.buscar(v) != null) {
+                throw new IllegalArgumentException("Ya existe un registro con "
+                        + ix.field.getName() + " = " + formatear(v) + ".");
+            }
+        }
+
+        int off = av.reescribirRegistro(viejo.offset, aBytes());
+
+        for (Indice ix : indices) {
+            Object antes = viejo.datos.get(ix.campo);
+            Object ahora = datos.get(ix.campo);
+            boolean mismoValor = Objects.equals(antes, ahora);
+            if (mismoValor && off == viejo.offset) {
+                continue;   // para este índice no cambió nada
+            }
+            if (mismoValor && ix.unico && ahora != null) {
+                ix.arbol.actualizarOffset(ix.llave(ahora, off), off);
+                continue;
+            }
+            if (antes != null) {
+                ix.arbol.delete(ix.llave(antes, viejo.offset));
+            }
+            if (ahora != null) {
+                ix.arbol.insert(ix.llave(ahora, off));
+            }
         }
         this.offset = off;
         return off;
