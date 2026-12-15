@@ -1,1 +1,4 @@
 ./concepción.tst
+./nbproject/private/private.xml
+./build/classes/dbms/GUI.class
+./build/classes/dbms/GUI$2.class

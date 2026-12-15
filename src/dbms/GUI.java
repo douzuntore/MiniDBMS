@@ -2329,10 +2329,8 @@ public class GUI extends javax.swing.JFrame {
     }
     
     private void ocultarPaneles() {
-        
         jpRegistros.setVisible(false);
         jpCampos.setVisible(false);
-    
     }
     
     private void archivoInvalido(String motivo) {
