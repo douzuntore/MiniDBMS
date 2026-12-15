@@ -88,6 +88,7 @@ public class GUI extends javax.swing.JFrame {
         });
 
         btnBorrarRegsitro.addActionListener(this::btnBorrarRegistroActionPerformed);
+       
         configurarPaginacion();
         configurarVistas();
 
@@ -910,6 +911,7 @@ public class GUI extends javax.swing.JFrame {
         btnBuscarRegistro.addActionListener(this::btnBuscarRegistroActionPerformed);
 
         btnModificarRegistro.setText("Modificar");
+        btnModificarRegistro.addActionListener(this::btnModificarRegistroActionPerformed);
 
         btnIntroducirRegistro.setText("Introducir");
         btnIntroducirRegistro.addActionListener(this::btnIntroducirRegistroActionPerformed);
@@ -1597,6 +1599,74 @@ public class GUI extends javax.swing.JFrame {
     private void chkModificarIndexableActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_chkModificarIndexableActionPerformed
         // TODO add your handling code here:
     }//GEN-LAST:event_chkModificarIndexableActionPerformed
+// ------------------------------------------------------------ modificar
+    private void btnModificarRegistroActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnModificarRegistroActionPerformed
+          btnModificarRegistro.setSelected(false);
+        if (!registrosListos()) {
+            return;
+        }
+        // igual que borrar: la fila seleccionada o se pide la llave primaria
+        String txt;
+        int fila = JTRegistros.getSelectedRow();
+        if (fila >= 0) {
+            txt = String.valueOf(JTRegistros.getValueAt(fila, 0));   // la columna 0 es la llave primaria
+        } else {
+            txt = JOptionPane.showInputDialog(this, "Valor de la llave primaria (" + campos.get(0).getName()
+                    + ") del registro a modificar:");
+            if (txt == null) {
+                return;
+            }
+        }
+        Registro actual;
+        try {
+            Key k = indices.get(0).buscar(Registro.parsear(campos.get(0), txt));
+            if (k == null) {
+                aviso("No existe ningún registro con " + campos.get(0).getName() + " = " + txt.trim() + ".");
+                return;
+            }
+            actual = Registro.leer(avail, campos, k.getOffset());
+        } catch (IllegalArgumentException ex) {
+            aviso(ex.getMessage());
+            return;
+        } catch (IOException | IllegalStateException ex) {
+            aviso("No se pudo leer el registro: " + ex.getMessage());
+            return;
+        }
+
+        // el formulario es el mismo de Introducir, pero arranca con los valores actuales
+        String[] valores = actual.comoTextos();
+        while (true) {
+            valores = pedirValores("Modificar registro", valores);
+            if (valores == null) {
+                return;   // canceló
+            }
+            try {
+                Registro nuevo = new Registro(campos, valores, 0);   // valida tipos, longitudes y obligatorios
+                LlavesForaneas.validarRegistro(archivo_actual, campos, nuevo);
+                if (!java.util.Objects.equals(actual.get(0), nuevo.get(0))) {
+                    // cambió la llave primaria: ningún registro de otro archivo puede apuntar a la vieja
+                    LlavesForaneas.validarCambioLlave(archivo_actual, campos, actual);
+                }
+                int offset = nuevo.modificar(avail, indices, actual);   // en el mismo lugar o se mueve
+
+                indicesSucios = true;
+                actualizarVistas();
+                listarDesdeInicio();
+                if (offset == actual.getOffset()) {
+                    JOptionPane.showMessageDialog(this, "Registro modificado en el mismo lugar (offset " + offset + ").");
+                } else {
+                    JOptionPane.showMessageDialog(this, "El registro ya no cabía en su espacio: se movió del offset "
+                            + actual.getOffset() + " al " + offset + ".\nSu espacio anterior pasó a la avail list y los índices se actualizaron.");
+                }
+                return;
+            } catch (IllegalArgumentException ex) {
+                aviso(ex.getMessage());   // vuelve a mostrar el formulario con lo que escribió
+            } catch (IOException | IllegalStateException ex) {
+                aviso("No se pudo modificar el registro: " + ex.getMessage());
+                return;
+            }
+        }
+    }//GEN-LAST:event_btnModificarRegistroActionPerformed
 
     /**
      * @param args the command line arguments
@@ -1967,6 +2037,8 @@ public class GUI extends javax.swing.JFrame {
             aviso("No se pudo borrar el registro: " + ex.getMessage());
         }
     }
+
+   
 
     // ------------------------------------------------------------ buscar
     // Escribir en el cuadro: "valor" (llave primaria) o "Campo=valor" (cualquier campo)

@@ -94,6 +94,7 @@ public class AvailList {
             }
 
             escribirBloqueActivo(raf, offset, tamReal, cuerpo);
+            sumarContadores(raf, 1, 0);   // un registro activo más
             return offset;
         }
     }
@@ -102,46 +103,55 @@ public class AvailList {
     // y lo mete a la lista. "offset" es donde empieza el registro (el que guardan los índices).
     public void liberar(int offset) throws IOException {
         try (RandomAccessFile raf = new RandomAccessFile(archivo, "rw")) {
+            validarActivo(raf, offset);
+            liberarEn(raf, offset, leerInt(raf, offset));
+            sumarContadores(raf, -1, 1);   // un activo menos y un eliminado más
+        }
+    }
 
-            long inicioRegistros = inicioRegistros(raf);
+    //Modificar: escribe el nuevo contenido del registro que está en "offset" y devuelve dónde quedó.
+    //- si cabe en su bloque actual, se escribe en el mismo lugar. Si sobra al menos un hueco mínimo,
+    // el bloque se achica y lo que sobra pasa a la avail list; si no, queda como relleno.
+    // - si no cabe, se escribe en un hueco (on la política seleccionada o al final, y el espacio viejo pasa a la avail list.
+    // Los contadores no cambian: el registro sigue siendo uno solo y activo.
+    public int reescribirRegistro(int offset, byte[] cuerpo) throws IOException {
+        int necesario = tamanioBloque(cuerpo.length);
 
-            // primero me aseguro de que lo que me pasan sea de verdad un registro activo
-            if (offset < inicioRegistros || offset >= raf.length()) {
-                throw new IllegalArgumentException("El offset " + offset + " no está dentro de los registros del archivo");
-            }
-            if (leerByte(raf, offset + 4) != ACTIVO) {
-                throw new IllegalArgumentException("El registro en " + offset + " ya estaba eliminado");
-            }
+        try (RandomAccessFile raf = new RandomAccessFile(archivo, "rw")) {
+            validarActivo(raf, offset);
+            int tamActual = leerInt(raf, offset);
 
-            int inicio = offset;
-            int tam = leerInt(raf, offset);
-
-            // 1) miro el bloque que viene justo DESPUÉS de este
-            long fin = (long) offset + tam;
-            if (fin < raf.length() && leerByte(raf, fin + 4) == LIBRE) {
-                // es un hueco: lo saco de la lista y me lo "como" sumando su tamaño
-                int tamSiguiente = leerInt(raf, fin);
-                quitarDeLista(raf, (int) fin);
-                tam += tamSiguiente;
-            }
-
-            // 2) miro el bloque que está justo ANTES (acá sirve el tamaño repetido al final)
-            if (inicio > inicioRegistros) {
-                int tamAnterior = leerInt(raf, inicio - 4);
-                int inicioAnterior = inicio - tamAnterior;
-                if (tamAnterior < TAM_MIN_HUECO || inicioAnterior < inicioRegistros) {
-                    throw new IOException("El archivo está dañado: el bloque anterior a " + inicio + " no tiene un tamaño válido");
+            if (necesario <= tamActual) {
+                // cabe en el mismo lugar
+                int sobrante = tamActual - necesario;
+                if (sobrante >= TAM_MIN_HUECO) {
+                    // el registro se queda con el principio y lo que sobra al final se vuelve hueco
+                    escribirBloqueActivo(raf, offset, necesario, cuerpo);
+                    liberarEn(raf, offset + necesario, sobrante);//liberarEn lo junta con el bloque de después si también es hueco)
+                } else {
+                    // sobra muy poquito se queda adentro del registro como relleno
+                    escribirBloqueActivo(raf, offset, tamActual, cuerpo);
                 }
-                if (leerByte(raf, inicioAnterior + 4) == LIBRE) {
-                    quitarDeLista(raf, inicioAnterior);
-                    inicio = inicioAnterior;
-                    tam += tamAnterior;
-                }
+                return offset;
             }
 
-            // ya tengo el hueco final (puede ser más grande que el registro original si se fusionó)
-            escribirHueco(raf, inicio, tam);
-            insertarAlInicio(raf, inicio);
+            // no cabe entonce lo muevo igual que guardarRegistro ya sea en hueco de la lista o final del archivo
+            Hueco hueco = reservarEn(raf, necesario);
+            int nuevoOffset;
+            int tamReal;
+            if (hueco != null) {
+                nuevoOffset = hueco.offset;
+                tamReal = hueco.size;
+            } else {
+                nuevoOffset = (int) raf.length();
+                tamReal = necesario;
+            }
+            escribirBloqueActivo(raf, nuevoOffset, tamReal, cuerpo);
+
+            // primero se escribe el nuevo y después libero el viejo, así si  falla al escribir
+            // el registro original sigue intacto
+            liberarEn(raf, offset, tamActual);
+            return nuevoOffset;
         }
     }
 
@@ -329,6 +339,63 @@ public class AvailList {
         return elegido;
     }
 
+    // este  metodo se asegura  de que en offset empiece de verdad un registro activo
+    private void validarActivo(RandomAccessFile raf, int offset) throws IOException {
+        if (offset < inicioRegistros(raf) || offset >= raf.length()) {
+            throw new IllegalArgumentException("El offset " + offset + " no está dentro de los registros del archivo");
+        }
+        if (leerByte(raf, offset + 4) != ACTIVO) {
+            throw new IllegalArgumentException("El registro en " + offset + " ya estaba eliminado");
+        }
+    }
+
+    // Convierte en hueco el espacio [inicio, inicio + tam), lo junta con los huecos que tenga
+    // pegadostanto antes y después y lo mete a la lista.
+    private void liberarEn(RandomAccessFile raf, int inicio, int tam) throws IOException {
+        long inicioRegistros = inicioRegistros(raf);
+
+        // 1. miro el bloque que viene justo despues de este
+        long fin = (long) inicio + tam;
+        if (fin < raf.length() && leerByte(raf, fin + 4) == LIBRE) {
+            // es un hueco: lo saco de la lista y me lo "como" sumando su tamaño
+            int tamSiguiente = leerInt(raf, fin);
+            quitarDeLista(raf, (int) fin);
+            tam += tamSiguiente;
+        }
+
+        // 2) miro el bloque que está justo ANTES (acá sirve el tamaño repetido al final)
+        if (inicio > inicioRegistros) {
+            int tamAnterior = leerInt(raf, inicio - 4);
+            int inicioAnterior = inicio - tamAnterior;
+            if (tamAnterior < TAM_MIN_HUECO || inicioAnterior < inicioRegistros) {
+                //validaciones de tamanios
+                throw new IOException("El archivo está dañado: el bloque anterior a " + inicio + " no tiene un tamaño válido");
+            }
+            if (leerByte(raf, inicioAnterior + 4) == LIBRE) {
+                quitarDeLista(raf, inicioAnterior);
+                inicio = inicioAnterior;
+                tam += tamAnterior;
+            }
+        }
+
+        // ya tengo el hueco final (puede ser más grande que el original si se fusionó)
+        escribirHueco(raf, inicio, tam);
+        insertarAlInicio(raf, inicio);
+    }
+
+    // suma o resta, con negativos a los contadores de registros activos y eliminados del encabezado
+    private void sumarContadores(RandomAccessFile raf, int activos, int eliminados) throws IOException {
+        FileChannel fc = raf.getChannel();
+        ByteBuffer bb = ByteBuffer.allocate(8);
+        fc.read(bb, 19);
+        int active_recs = bb.position(0).getInt() + activos;
+        int deleted_recs = bb.getInt() + eliminados;
+        bb.rewind();
+        bb.putInt(active_recs);
+        bb.putInt(deleted_recs);
+        fc.write(bb.flip(), 19);
+    }
+
     // Saca un hueco de la lista arreglando los punteros de sus vecinos.
     // Por eso la lista es doble: con "anterior" no hace falta recorrerla desde el inicio.
     private void quitarDeLista(RandomAccessFile raf, int offset) throws IOException {
@@ -347,7 +414,7 @@ public class AvailList {
         }
     }
 
-    // Meto un hueco al principio de la lista (lo más fácil: no hay que recorrer nada).
+    // Meto un hueco al principio de la lista asi no se recorre nada.
     private void insertarAlInicio(RandomAccessFile raf, int offset) throws IOException {
         int cabezaVieja = leerInt(raf, POS_CABEZA);
 
@@ -371,27 +438,14 @@ public class AvailList {
         escribirInt(raf, offset + 9, NULO);
         escribirInt(raf, offset + tam - 4, tam);
         
-        //incrementar cantidad de registros eliminados, decrementar cantidad de registros activos
-        FileChannel fc = raf.getChannel();
-        ByteBuffer bb = ByteBuffer.allocate(8);
-        fc.read(bb, 19);
-        int active_recs = bb.position(0).getInt() - 1;
-        int deleted_recs = bb.getInt() + 1;
-        bb.rewind();
-        bb.putInt(active_recs);
-        bb.putInt(deleted_recs);
-        fc.write(bb.flip(), 19);
-        //
     }
 
-    // Arma el bloque completo en memoria y lo escribe de una sola vez.
-    // El arreglo nuevo viene lleno de ceros, así que si el bloque es más grande
-    // que el registro, el relleno ya queda en cero sin hacer nada.
+    // Arma el bloque completo en memoria y lo escribe de una vez
+    // El arreglo nuevo viene lleno de ceros, así que si el bloque es más grande que el registro, el relleno ya queda en cero sin hacer nada.
     private void escribirBloqueActivo(RandomAccessFile raf, int offset, int tamBloque, byte[] cuerpo) throws IOException {
         if (9 + cuerpo.length > tamBloque) {
             throw new IllegalArgumentException("El registro no cabe en el bloque");
         }
-
         ByteBuffer bloque = ByteBuffer.allocate(tamBloque);
         bloque.putInt(tamBloque);
         bloque.put(ACTIVO);
@@ -400,21 +454,11 @@ public class AvailList {
 
         raf.seek(offset);
         raf.write(bloque.array());
-        
-        // incrementar cantidad de registros activos en el encabezado
-        FileChannel fc = raf.getChannel();
-        ByteBuffer bb = ByteBuffer.allocate(4);
-        fc.read(bb, 19);
-        int active_recs = bb.position(0).getInt() + 1;
-        bb.rewind();
-        bb.putInt(active_recs);
-        fc.write(bb.flip(), 19);
-        //
-        
+ 
     }
 
     // los registros empiezan donde termina el encabezado, y ese dato se guardó en el byte 6
-    // (se guardó como "tamaño total menos 6", por eso le sumo 6 acá)
+    // se guardó como "tamaño total menos 6", por eso se sum6 6 acá
     private long inicioRegistros(RandomAccessFile raf) throws IOException {
         raf.seek(POS_TAM_ENCABEZADO);
         return raf.readLong() + POS_TAM_ENCABEZADO;
