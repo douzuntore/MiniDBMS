@@ -90,6 +90,7 @@ public class GUI extends javax.swing.JFrame {
         });
 
         btnBorrarRegsitro.addActionListener(this::btnBorrarRegistroActionPerformed);
+        btnVerCruce.addActionListener(this::btnVerCruceActionPerformed);
        
         configurarPaginacion();
         configurarVistas();
@@ -1734,6 +1735,29 @@ public class GUI extends javax.swing.JFrame {
             }
         }
         return nombre;
+    }
+
+    // cruce del archivo abierto con otro, usando las relaciones de las llaves foráneas
+    private void btnVerCruceActionPerformed(java.awt.event.ActionEvent evt) {
+        btnVerCruce.setSelected(false);
+        if (!registrosListos()) {
+            return;
+        }
+        try {
+            ArrayList<LlavesForaneas.Relacion> relaciones = LlavesForaneas.relaciones(archivo_actual);
+            if (relaciones.isEmpty()) {
+                aviso("Este archivo no tiene llaves foráneas hacia otros archivos, y ningún archivo tiene una hacia él.\n"
+                        + "Definí una llave foránea en la pestaña Campos para poder cruzarlos.");
+                return;
+            }
+            JDialog d = new JDialog(this, "Cruce de archivos", true);
+            d.setContentPane(new VistaCruce(archivo_actual, relaciones));
+            d.setSize(950, 520);
+            d.setLocationRelativeTo(this);
+            d.setVisible(true);
+        } catch (IOException | RuntimeException ex) {
+            aviso("No se pudo preparar el cruce: " + ex.getMessage());
+        }
     }
 
     private boolean registrosListos() {
