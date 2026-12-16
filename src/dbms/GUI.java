@@ -42,6 +42,8 @@ public class GUI extends javax.swing.JFrame {
     private static final String[] TIPOS = {"Entero", "Texto", "Fecha", "Decimal", "Booleano"};
     // en el mismo orden que AvailList.PRIMER_AJUSTE, MEJOR_AJUSTE y PEOR_AJUSTE (0, 1, 2)
     private static final String[] POLITICAS = {"first-fit", "best-fit", "worst-fit"};
+    // aviso de cualquier opción del menú que necesita un archivo, cuando todavía no hay ninguno abierto
+    private static final String AVISO_SIN_ARCHIVO = "Antes de iniciar, abra o cree un archivo en el menú Archivo (arriba a la izquierda).";
     private Field campoResultado;
     private String nombrePendiente;
     private boolean opcionalPendiente;
@@ -208,6 +210,12 @@ public class GUI extends javax.swing.JFrame {
         btnBorrarRegsitro = new javax.swing.JToggleButton();
         btnCruceDeArchivos = new javax.swing.JButton();
         btnCargarRegistros = new javax.swing.JButton();
+        btnBuscarYCompararRegistro = new javax.swing.JButton();
+        jLabel29 = new javax.swing.JLabel();
+        jLabel31 = new javax.swing.JLabel();
+        jLabel32 = new javax.swing.JLabel();
+        jLabel33 = new javax.swing.JLabel();
+        btnBorrarBusquedaRegsitro = new javax.swing.JToggleButton();
         Menu_Bar = new javax.swing.JMenuBar();
         menuArchivo = new javax.swing.JMenu();
         jmiCrear = new javax.swing.JMenuItem();
@@ -616,12 +624,12 @@ public class GUI extends javax.swing.JFrame {
                     .addGroup(jpListarLayout.createSequentialGroup()
                         .addContainerGap()
                         .addComponent(jLabel30, javax.swing.GroupLayout.PREFERRED_SIZE, 25, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addContainerGap(137, Short.MAX_VALUE))
+                .addContainerGap(306, Short.MAX_VALUE))
             .addGroup(jpListarLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                 .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jpListarLayout.createSequentialGroup()
-                    .addContainerGap(36, Short.MAX_VALUE)
-                    .addComponent(Lista_Campos, javax.swing.GroupLayout.PREFERRED_SIZE, 271, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addContainerGap(28, Short.MAX_VALUE)))
+                    .addContainerGap(61, Short.MAX_VALUE)
+                    .addComponent(Lista_Campos, javax.swing.GroupLayout.PREFERRED_SIZE, 402, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addContainerGap(41, Short.MAX_VALUE)))
         );
         jpListarLayout.setVerticalGroup(
             jpListarLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -635,7 +643,7 @@ public class GUI extends javax.swing.JFrame {
                 .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jpListarLayout.createSequentialGroup()
                     .addContainerGap(85, Short.MAX_VALUE)
                     .addComponent(Lista_Campos, javax.swing.GroupLayout.PREFERRED_SIZE, 550, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addContainerGap(45, Short.MAX_VALUE)))
+                    .addContainerGap(46, Short.MAX_VALUE)))
         );
 
         jpCrearCampo.setBackground(new java.awt.Color(153, 153, 153));
@@ -657,10 +665,10 @@ public class GUI extends javax.swing.JFrame {
         Btn_Sin_Defecto.setText("Crear sin valor por defecto");
         Btn_Sin_Defecto.addActionListener(this::Btn_Sin_DefectoActionPerformed);
 
-        chkCrearIndexable.setText("Es indexable?");
+        chkCrearIndexable.setText("¿Es indexable?");
         chkCrearIndexable.addActionListener(this::chkCrearIndexableActionPerformed);
 
-        chkCrearLlavePrimaria.setText("Es llavePrimaria?");
+        chkCrearLlavePrimaria.setText("¿Es llave primaria?");
         chkCrearLlavePrimaria.addActionListener(this::chkCrearLlavePrimariaActionPerformed);
 
         javax.swing.GroupLayout jpCrearCampoLayout = new javax.swing.GroupLayout(jpCrearCampo);
@@ -691,7 +699,7 @@ public class GUI extends javax.swing.JFrame {
                                     .addComponent(chkCrearIndexable)
                                     .addComponent(chkCrearObligatorio)
                                     .addComponent(chkCrearLlavePrimaria))))))
-                .addGap(121, 175, Short.MAX_VALUE))
+                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
         jpCrearCampoLayout.setVerticalGroup(
             jpCrearCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -776,7 +784,7 @@ public class GUI extends javax.swing.JFrame {
                         .addGroup(jpModificarCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
                             .addComponent(chkModificarIndexable)
                             .addComponent(chkModificarObligatorio))))
-                .addContainerGap(187, Short.MAX_VALUE))
+                .addContainerGap(102, Short.MAX_VALUE))
         );
         jpModificarCampoLayout.setVerticalGroup(
             jpModificarCampoLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -815,11 +823,11 @@ public class GUI extends javax.swing.JFrame {
         jPanel2Layout.setHorizontalGroup(
             jPanel2Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jPanel2Layout.createSequentialGroup()
-                .addContainerGap(116, Short.MAX_VALUE)
+                .addContainerGap(35, Short.MAX_VALUE)
                 .addComponent(jLabel24, javax.swing.GroupLayout.PREFERRED_SIZE, 442, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(86, 86, 86))
             .addGroup(jPanel2Layout.createSequentialGroup()
-                .addGap(285, 285, 285)
+                .addGap(219, 219, 219)
                 .addComponent(btnEliminarCampo)
                 .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
@@ -828,9 +836,9 @@ public class GUI extends javax.swing.JFrame {
             .addGroup(jPanel2Layout.createSequentialGroup()
                 .addGap(116, 116, 116)
                 .addComponent(jLabel24)
-                .addGap(86, 86, 86)
+                .addGap(82, 82, 82)
                 .addComponent(btnEliminarCampo)
-                .addContainerGap(215, Short.MAX_VALUE))
+                .addContainerGap(219, Short.MAX_VALUE))
         );
 
         jtpCampos.addTab("Eliminar", jPanel2);
@@ -846,26 +854,26 @@ public class GUI extends javax.swing.JFrame {
         jPanel3Layout.setHorizontalGroup(
             jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel3Layout.createSequentialGroup()
-                .addGap(252, 252, 252)
-                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                .addGap(199, 199, 199)
+                .addGroup(jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
                     .addComponent(btnQuitarForanea)
                     .addComponent(btnDefinirForanea))
-                .addContainerGap(254, Short.MAX_VALUE))
+                .addContainerGap(226, Short.MAX_VALUE))
         );
         jPanel3Layout.setVerticalGroup(
             jPanel3Layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(jPanel3Layout.createSequentialGroup()
-                .addGap(138, 138, 138)
+                .addGap(135, 135, 135)
                 .addComponent(btnDefinirForanea)
-                .addGap(65, 65, 65)
+                .addGap(58, 58, 58)
                 .addComponent(btnQuitarForanea)
-                .addContainerGap(223, Short.MAX_VALUE))
+                .addContainerGap(233, Short.MAX_VALUE))
         );
 
         jtpCampos.addTab("Llaves foráneas", jPanel3);
 
         jLabel4.setFont(new java.awt.Font("Arial Black", 1, 36)); // NOI18N
-        jLabel4.setText("Menu Campos");
+        jLabel4.setText("Menú Campos");
 
         jLabel7.setFont(new java.awt.Font("Arial", 1, 14)); // NOI18N
         jLabel7.setText("Llave Primaria: ");
@@ -874,7 +882,7 @@ public class GUI extends javax.swing.JFrame {
         jLabel8.setText("Ninguno(texto temporal)");
 
         jLabel25.setFont(new java.awt.Font("Arial", 1, 12)); // NOI18N
-        jLabel25.setText("Para cambiar la llave primaria vaya a la pestsña de modificar");
+        jLabel25.setText("Para cambiar la llave primaria vaya a la pestaña de modificar");
 
         javax.swing.GroupLayout jpCamposLayout = new javax.swing.GroupLayout(jpCampos);
         jpCampos.setLayout(jpCamposLayout);
@@ -882,25 +890,22 @@ public class GUI extends javax.swing.JFrame {
             jpCamposLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jpCamposLayout.createSequentialGroup()
                 .addGroup(jpCamposLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jpCamposLayout.createSequentialGroup()
-                        .addContainerGap()
-                        .addComponent(jtpCampos))
                     .addGroup(jpCamposLayout.createSequentialGroup()
+                        .addGap(18, 18, 18)
+                        .addComponent(jLabel4, javax.swing.GroupLayout.PREFERRED_SIZE, 314, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(jpCamposLayout.createSequentialGroup()
+                        .addGap(38, 38, 38)
                         .addGroup(jpCamposLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                            .addComponent(jLabel25, javax.swing.GroupLayout.PREFERRED_SIZE, 367, javax.swing.GroupLayout.PREFERRED_SIZE)
                             .addGroup(jpCamposLayout.createSequentialGroup()
-                                .addGap(18, 18, 18)
-                                .addComponent(jLabel4, javax.swing.GroupLayout.PREFERRED_SIZE, 314, javax.swing.GroupLayout.PREFERRED_SIZE))
-                            .addGroup(jpCamposLayout.createSequentialGroup()
-                                .addGap(38, 38, 38)
-                                .addGroup(jpCamposLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabel25, javax.swing.GroupLayout.PREFERRED_SIZE, 255, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                    .addGroup(jpCamposLayout.createSequentialGroup()
-                                        .addComponent(jLabel7, javax.swing.GroupLayout.PREFERRED_SIZE, 130, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                        .addComponent(jLabel8, javax.swing.GroupLayout.PREFERRED_SIZE, 255, javax.swing.GroupLayout.PREFERRED_SIZE)))))
-                        .addGap(0, 0, Short.MAX_VALUE)))
+                                .addComponent(jLabel7, javax.swing.GroupLayout.PREFERRED_SIZE, 130, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                .addComponent(jLabel8, javax.swing.GroupLayout.PREFERRED_SIZE, 255, javax.swing.GroupLayout.PREFERRED_SIZE))))
+                    .addGroup(jpCamposLayout.createSequentialGroup()
+                        .addContainerGap()
+                        .addComponent(jtpCampos, javax.swing.GroupLayout.PREFERRED_SIZE, 563, javax.swing.GroupLayout.PREFERRED_SIZE)))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addComponent(jpListar, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addComponent(jpListar, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
         jpCamposLayout.setVerticalGroup(
             jpCamposLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
@@ -922,7 +927,7 @@ public class GUI extends javax.swing.JFrame {
         jpRegistros.setBackground(new java.awt.Color(153, 153, 153));
 
         jLabel5.setFont(new java.awt.Font("Arial Black", 1, 36)); // NOI18N
-        jLabel5.setText("Menu Registros");
+        jLabel5.setText("Menú Registros");
 
         JTRegistros.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
@@ -956,6 +961,24 @@ public class GUI extends javax.swing.JFrame {
         btnCargarRegistros.setText("Cargar Registros de Prueba");
         btnCargarRegistros.addActionListener(this::btnCargarRegistrosActionPerformed);
 
+        btnBuscarYCompararRegistro.setText("Buscar y comparar");
+        btnBuscarYCompararRegistro.addActionListener(this::btnBuscarYCompararRegistroActionPerformed);
+
+        jLabel29.setFont(new java.awt.Font("Arial", 1, 12)); // NOI18N
+        jLabel29.setText("Tipos de búsqueda (Formato):");
+
+        jLabel31.setFont(new java.awt.Font("Arial", 1, 12)); // NOI18N
+        jLabel31.setText("Llave primaria (escribir la llave primaria)");
+
+        jLabel32.setFont(new java.awt.Font("Arial", 1, 12)); // NOI18N
+        jLabel32.setText("Rango con llave primaria (llave1..llave2)");
+
+        jLabel33.setFont(new java.awt.Font("Arial", 1, 12)); // NOI18N
+        jLabel33.setText("si no es llave primaria(nombreCampo=llave o (llave1..llave2))");
+
+        btnBorrarBusquedaRegsitro.setText("Borrar Búsqueda");
+        btnBorrarBusquedaRegsitro.addActionListener(this::btnBorrarBusquedaRegsitroActionPerformed);
+
         javax.swing.GroupLayout jpRegistrosLayout = new javax.swing.GroupLayout(jpRegistros);
         jpRegistros.setLayout(jpRegistrosLayout);
         jpRegistrosLayout.setHorizontalGroup(
@@ -964,32 +987,49 @@ public class GUI extends javax.swing.JFrame {
                 .addContainerGap()
                 .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
                     .addGroup(jpRegistrosLayout.createSequentialGroup()
-                        .addGap(0, 97, Short.MAX_VALUE)
+                        .addGap(0, 79, Short.MAX_VALUE)
                         .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
                             .addGroup(jpRegistrosLayout.createSequentialGroup()
                                 .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 876, javax.swing.GroupLayout.PREFERRED_SIZE)
                                 .addGap(16, 16, 16))
                             .addGroup(jpRegistrosLayout.createSequentialGroup()
-                                .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                                .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                                     .addGroup(jpRegistrosLayout.createSequentialGroup()
                                         .addComponent(jScrollPane2, javax.swing.GroupLayout.PREFERRED_SIZE, 300, javax.swing.GroupLayout.PREFERRED_SIZE)
                                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                                         .addComponent(btnBuscarRegistro))
                                     .addGroup(jpRegistrosLayout.createSequentialGroup()
+                                        .addGap(6, 6, 6)
                                         .addComponent(btnIntroducirRegistro, javax.swing.GroupLayout.PREFERRED_SIZE, 110, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                        .addGap(27, 27, 27)
+                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                                         .addComponent(btnModificarRegistro, javax.swing.GroupLayout.PREFERRED_SIZE, 110, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                        .addGap(12, 12, 12)
+                                        .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
+                                            .addComponent(btnBorrarBusquedaRegsitro, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                                            .addComponent(btnBorrarRegsitro, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))))
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                                    .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                                        .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jpRegistrosLayout.createSequentialGroup()
+                                            .addComponent(jLabel29, javax.swing.GroupLayout.PREFERRED_SIZE, 264, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                            .addGap(340, 340, 340))
+                                        .addGroup(jpRegistrosLayout.createSequentialGroup()
+                                            .addComponent(btnBuscarYCompararRegistro)
+                                            .addGap(245, 245, 245)))
+                                    .addGroup(jpRegistrosLayout.createSequentialGroup()
+                                        .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING, false)
+                                            .addComponent(jLabel32, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                                            .addComponent(jLabel31, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                                            .addComponent(jLabel33, javax.swing.GroupLayout.Alignment.LEADING, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                                        .addComponent(btnBorrarRegsitro, javax.swing.GroupLayout.PREFERRED_SIZE, 110, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                                .addComponent(btnCruceDeArchivos, javax.swing.GroupLayout.PREFERRED_SIZE, 194, javax.swing.GroupLayout.PREFERRED_SIZE)
-                                .addGap(37, 37, 37))))
+                                        .addComponent(btnCruceDeArchivos, javax.swing.GroupLayout.PREFERRED_SIZE, 194, javax.swing.GroupLayout.PREFERRED_SIZE)
+                                        .addGap(36, 36, 36))))))
                     .addGroup(jpRegistrosLayout.createSequentialGroup()
                         .addComponent(jLabel5, javax.swing.GroupLayout.PREFERRED_SIZE, 355, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))))
             .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                 .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jpRegistrosLayout.createSequentialGroup()
-                    .addContainerGap(765, Short.MAX_VALUE)
+                    .addContainerGap(849, Short.MAX_VALUE)
                     .addComponent(btnCargarRegistros, javax.swing.GroupLayout.PREFERRED_SIZE, 194, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addGap(36, 36, 36)))
         );
@@ -998,20 +1038,30 @@ public class GUI extends javax.swing.JFrame {
             .addGroup(jpRegistrosLayout.createSequentialGroup()
                 .addGap(14, 14, 14)
                 .addComponent(jLabel5, javax.swing.GroupLayout.PREFERRED_SIZE, 39, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 77, Short.MAX_VALUE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 34, Short.MAX_VALUE)
+                .addComponent(jLabel29)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(jLabel31)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                 .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jpRegistrosLayout.createSequentialGroup()
+                    .addGroup(jpRegistrosLayout.createSequentialGroup()
                         .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(btnIntroducirRegistro, javax.swing.GroupLayout.PREFERRED_SIZE, 50, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(btnModificarRegistro, javax.swing.GroupLayout.PREFERRED_SIZE, 50, javax.swing.GroupLayout.PREFERRED_SIZE))
-                        .addGap(18, 18, 18)
-                        .addComponent(jScrollPane2, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                    .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jpRegistrosLayout.createSequentialGroup()
+                            .addComponent(jLabel32)
+                            .addComponent(btnBorrarRegsitro))
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                         .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(btnBorrarRegsitro, javax.swing.GroupLayout.PREFERRED_SIZE, 50, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(btnCruceDeArchivos, javax.swing.GroupLayout.PREFERRED_SIZE, 50, javax.swing.GroupLayout.PREFERRED_SIZE))
-                        .addGap(18, 18, 18)
-                        .addComponent(btnBuscarRegistro)))
+                            .addComponent(jLabel33)
+                            .addComponent(btnBorrarBusquedaRegsitro)))
+                    .addComponent(btnCruceDeArchivos, javax.swing.GroupLayout.PREFERRED_SIZE, 50, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                        .addComponent(btnModificarRegistro, javax.swing.GroupLayout.PREFERRED_SIZE, 50, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addComponent(btnIntroducirRegistro, javax.swing.GroupLayout.PREFERRED_SIZE, 50, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                .addGap(8, 8, 8)
+                .addGroup(jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addComponent(jScrollPane2, javax.swing.GroupLayout.Alignment.TRAILING, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, jpRegistrosLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                        .addComponent(btnBuscarRegistro)
+                        .addComponent(btnBuscarYCompararRegistro)))
                 .addGap(18, 18, 18)
                 .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(14, 14, 14))
@@ -1019,7 +1069,7 @@ public class GUI extends javax.swing.JFrame {
                 .addGroup(jpRegistrosLayout.createSequentialGroup()
                     .addGap(49, 49, 49)
                     .addComponent(btnCargarRegistros, javax.swing.GroupLayout.PREFERRED_SIZE, 50, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addContainerGap(581, Short.MAX_VALUE)))
+                    .addContainerGap(582, Short.MAX_VALUE)))
         );
 
         javax.swing.GroupLayout Panel_MenusLayout = new javax.swing.GroupLayout(Panel_Menus);
@@ -1097,16 +1147,26 @@ public class GUI extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void btnBuscarRegistroActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBuscarRegistroActionPerformed
-        buscarRegistros();
+        buscarRegistros(false);   // una sola búsqueda: con índice si el campo lo tiene, si no secuencial
     }//GEN-LAST:event_btnBuscarRegistroActionPerformed
 
     private void btnRegistrosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnRegistrosActionPerformed
-        ocultarPaneles();       
+        if (archivo_actual == null) {
+            btnRegistros.setSelected(false);   // que el botón no quede hundido
+            aviso(AVISO_SIN_ARCHIVO);
+            return;
+        }
+        ocultarPaneles();
         jpRegistros.setVisible(true);
         listarDesdeInicio();
     }//GEN-LAST:event_btnRegistrosActionPerformed
 
     private void btnCamposActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCamposActionPerformed
+        if (archivo_actual == null) {
+            btnCampos.setSelected(false);   // que el botón no quede hundido
+            aviso(AVISO_SIN_ARCHIVO);
+            return;
+        }
         ocultarPaneles();
         jpCampos.setVisible(true);
     }//GEN-LAST:event_btnCamposActionPerformed
@@ -1232,7 +1292,7 @@ public class GUI extends javax.swing.JFrame {
     private void JMICerrarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_JMICerrarActionPerformed
         
         if (archivo_actual == null) {
-            aviso("No hay un archivo abierto");
+            aviso(AVISO_SIN_ARCHIVO);
         }
         else {
             // si hay cambios de campos sin guardar se pregunta, igual que al salir
@@ -1561,7 +1621,7 @@ public class GUI extends javax.swing.JFrame {
     // Archivo > Salir y la X de la ventana
     private void salir() {
         if (archivo_actual != null) {
-            if (JOptionPane.showOptionDialog(this, "Desea guardar?", "", JOptionPane.YES_NO_OPTION, 0, null, new String[]{"Si", "No"}, 0) == 0) {
+            if (JOptionPane.showOptionDialog(this, "¿Desea guardar?", "", JOptionPane.YES_NO_OPTION, 0, null, new String[]{"Sí", "No"}, 0) == 0) {
                 guardarCampos();
             }
         }
@@ -1728,7 +1788,7 @@ public class GUI extends javax.swing.JFrame {
             // Si el campo no era llave foránea, tira un error con el motivo.
             LlavesForaneas.quitar(archivo_actual, campos.get(i).getName());
 
-            // Vuelvo a dibujar la lista para que desaparezca la flecha "→ Vuelos.VueloID".
+            // Vuelvo a dibujar la lista para que desaparezca la marca "(FK a Vuelos)".
             actualizarLista();
         } catch (IllegalArgumentException ex) {
             aviso(ex.getMessage());
@@ -1837,6 +1897,15 @@ public class GUI extends javax.swing.JFrame {
     private void JMIExportarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_JMIExportarActionPerformed
         exportarRegistros();
     }//GEN-LAST:event_JMIExportarActionPerformed
+
+    private void btnBuscarYCompararRegistroActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBuscarYCompararRegistroActionPerformed
+        buscarRegistros(true);   // con índice y sin índice, lado a lado
+    }//GEN-LAST:event_btnBuscarYCompararRegistroActionPerformed
+
+    private void btnBorrarBusquedaRegsitroActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnBorrarBusquedaRegsitroActionPerformed
+        btnBorrarBusquedaRegsitro.setSelected(false);
+        borrarBusqueda();   // borra todos los registros que encontró la última búsqueda
+    }//GEN-LAST:event_btnBorrarBusquedaRegsitroActionPerformed
 
     // ------------------------------------------------------------ cargar registros de prueba (CSV / JSON)
 
@@ -1992,10 +2061,10 @@ public class GUI extends javax.swing.JFrame {
         }
     }
 
-    // la estructura no se puede tocar si ya hay registros (falta la reescritura a archivo temporal)
+    // la estructura no se puede tocar si ya hay registros
     private boolean bloqueadoPorRegistros() {
         if (archivo_actual != null && hayRegistros()) {
-            aviso("Este archivo ya tiene registros: cambiar su estructura requiere reescribirlo registro por registro (pendiente de implementar).");
+            aviso("Este archivo ya tiene registros: no se puede cambiar su estructura.");
             return true;
         }
         return false;
@@ -2043,7 +2112,7 @@ public class GUI extends javax.swing.JFrame {
 
     private boolean registrosListos() {
         if (archivo_actual == null || avail == null) {
-            aviso("No hay un archivo abierto.");
+            aviso(AVISO_SIN_ARCHIVO);
             return false;
         }
         if (est_campos_sin_guardar) {
@@ -2336,6 +2405,8 @@ public class GUI extends javax.swing.JFrame {
                 }
                 Registro r = new Registro(campos, valores, pk.campo);// valida tipos, longitudes y obligatorios
                 LlavesForaneas.validarRegistro(archivo_actual, campos, r);
+                // antes de insertar (después la avail list ya cambió): qué hueco usaría cada política
+                String politicas = textoPoliticas(AvailList.tamanioBloque(r.aBytes().length));
                 reiniciarMetricas();
                 long t0 = System.nanoTime();
                 int offset = r.insertar(avail, indices); // hueco de la avail list o final del archivo
@@ -2345,7 +2416,7 @@ public class GUI extends javax.swing.JFrame {
                 actualizarVistas();
                 listarDesdeInicio();
                 mostrarTexto("Introducir", "Registro guardado (offset " + offset + ").\n\n"
-                        + textoMetricas(1, 0, nodosVisitados(), ms));
+                        + textoMetricas(1, 0, nodosVisitados(), ms) + "\n\n" + politicas);
                 return;
             } catch (IllegalArgumentException ex) {
                 aviso(ex.getMessage());   // vuelve a mostrar el formulario con lo que escribió
@@ -2402,12 +2473,100 @@ public class GUI extends javax.swing.JFrame {
         }
     }
 
-   
+    // Borrar búsqueda: borra los registros que encontró la última búsqueda (los que se ven en la tabla); se pregunta cuántos.
+    // Ejemplo: buscar EstadoReserva=Cancelada y después Borrar búsqueda borra todas las reservas canceladas.
+    // Igual que en Borrar, un registro que otro archivo usa por llave foránea no se borra: se salta y se avisa.
+    // Borrar no mueve los otros registros, así que los offsets de la búsqueda siguen sirviendo mientras se borra.
+    private void borrarBusqueda() {
+        if (!registrosListos()) {
+            return;
+        }
+        if (resultados_busqueda == null) {
+            aviso("Primero hay que buscar los registros a borrar (botón Buscar).");
+            return;
+        }
+        if (resultados_busqueda.isEmpty()) {
+            aviso("La búsqueda no encontró registros: no hay nada que borrar.");
+            return;
+        }
+        ArrayList<Integer> offsets = resultados_busqueda;
+        // se pregunta cuántos borrar: se borran los primeros, en el orden en que salieron en la búsqueda.
+        // Viene escrito el total (borrar todos); Cancelar no borra nada.
+        String txt = JOptionPane.showInputDialog(this, "La búsqueda encontró " + offsets.size() + " registros.\n"
+                + "¿Cuántos registros borrar? (de 1 a " + offsets.size() + ")", String.valueOf(offsets.size()));
+        if (txt == null) {
+            return;
+        }
+        int cuantos;
+        try {
+            cuantos = Integer.parseInt(txt.trim());
+        } catch (NumberFormatException ex) {
+            cuantos = -1;
+        }
+        if (cuantos < 1 || cuantos > offsets.size()) {
+            aviso("Hay que escribir un número entero de 1 a " + offsets.size() + ". No se borró nada.");
+            return;
+        }
+        int borrados = 0;
+        int noBorrados = 0;
+        String motivo = "";      // el mensaje del primer registro que no se pudo borrar
+        String error = null;
+        reiniciarMetricas();
+        long t0 = System.nanoTime();
+        try {
+            avail.iniciarLote("rw");   // el .dat queda abierto mientras se borra (no se abre y cierra por registro)
+            for (int i = 0; i < cuantos; i++) {
+                int off = offsets.get(i);
+                Registro actual = Registro.leer(avail, campos, off);
+                try {
+                    LlavesForaneas.validarBorrado(archivo_actual, campos, actual);
+                } catch (IllegalArgumentException ex) {
+                    noBorrados++;   // otro archivo lo usa: se deja y se sigue con los demás
+                    if (motivo.isEmpty()) {
+                        motivo = ex.getMessage();
+                    }
+                    continue;
+                }
+                Registro.eliminar(avail, campos, indices, off);   // su espacio pasa a la avail list
+                borrados++;
+            }
+        } catch (IOException | IllegalStateException ex) {
+            error = ex.getMessage();
+        } finally {
+            try {
+                avail.terminarLote();
+            } catch (IOException ex) {
+                if (error == null) {
+                    error = "no se pudo cerrar el archivo: " + ex.getMessage();
+                }
+            }
+        }
+        double ms = (System.nanoTime() - t0) / 1e6;
+        if (borrados > 0) {
+            indices_no_escritos = true;
+            guardarIndicesSilencioso();   // muchos cambios de golpe: los árboles se guardan ya
+        }
+        actualizarVistas();
+        listarDesdeInicio();   // la búsqueda ya no se muestra: sus registros ya no existen
+        String texto = (borrados == 0 ? "No se borró ningún registro.\n\n"
+                : "Registros borrados: " + borrados + ". Su espacio pasó a la avail list.\n\n")
+                + textoMetricas(borrados, cuantos, nodosVisitados(), ms);
+        if (noBorrados > 0) {
+            texto += "\n\nNo se borraron porque otro archivo los usa: " + noBorrados + ". Por ejemplo:\n" + motivo;
+        }
+        if (error != null) {
+            texto += "\n\nSe detuvo por un error: " + error;
+        }
+        mostrarTexto("Borrar búsqueda", texto);
+    }
+
 
     // ------------------------------------------------------------ buscar
     // Escribir en el cuadro: "valor" (llave primaria) o "Campo=valor" (cualquier campo)
+    // comparar = false (botón Buscar): una sola búsqueda, con el índice si el campo lo tiene y si no secuencial.
+    // comparar = true (botón Buscar y comparar): la misma búsqueda con índice y sin índice, lado a lado.
 
-    private void buscarRegistros() {
+    private void buscarRegistros(boolean comparar) {
         if (!registrosListos()) {
             return;
         }
@@ -2456,8 +2615,8 @@ public class GUI extends javax.swing.JFrame {
             }
 
             String texto;
-            if (ix != null) {
-                // el campo tiene índice: se busca con el índice y también sin él, para comparar
+            if (ix != null && comparar) {
+                // Buscar y comparar: se busca con el índice y también sin él
                 long t0 = System.nanoTime();
                 ArrayList<Integer> conIndice = Registro.buscarConIndice(avail, campos, ix, valor, desde, hasta);
                 double msCon = (System.nanoTime() - t0) / 1e6;
@@ -2470,13 +2629,28 @@ public class GUI extends javax.swing.JFrame {
                 resultados_busqueda = conIndice;
                 // con índice se lee solo lo encontrado; sin índice se leen todos los registros activos
                 texto = textoComparacion(conIndice, sinIndice, avail.getCantidadRegistros(), nodos, msCon, msSin);
+            } else if (ix != null) {
+                // Buscar: el campo tiene índice, así que solo se baja por el árbol B
+                long t0 = System.nanoTime();
+                ArrayList<Integer> conIndice = Registro.buscarConIndice(avail, campos, ix, valor, desde, hasta);
+                double ms = (System.nanoTime() - t0) / 1e6;
+
+                resultados_busqueda = conIndice;
+                // con índice se lee del disco solo cada registro encontrado
+                texto = "Búsqueda con el índice de \"" + campo.getName() + "\" (árbol B).\n\n"
+                        + "Resultados: " + conIndice.size() + "\n"
+                        + "Registros leídos del disco: " + conIndice.size() + "\n"
+                        + "Nodos del árbol visitados: " + ix.arbol.getNodosVisitados() + "\n"
+                        + "Tiempo: " + Functions.tiempo(ms);
             } else {
+                // el campo no tiene índice: en los dos botones se recorre el archivo completo
                 long t0 = System.nanoTime();
                 ArrayList<Integer> sinIndice = Registro.buscarSecuencial(avail, campos, ci, valor, desde, hasta);
                 double ms = (System.nanoTime() - t0) / 1e6;
 
                 resultados_busqueda = sinIndice;
-                texto = "Búsqueda secuencial: \"" + campo.getName() + "\" no tiene índice, así que no hay con qué comparar.\n\n"
+                texto = "Búsqueda secuencial: \"" + campo.getName() + "\" no tiene índice"
+                        + (comparar ? ", así que no hay con qué comparar.\n\n" : ".\n\n")
                         + "Resultados: " + sinIndice.size() + "\n"
                         + "Registros leídos del disco: " + avail.getCantidadRegistros() + "\n"
                         + "Nodos del árbol visitados: 0\n"
@@ -2543,6 +2717,40 @@ public class GUI extends javax.swing.JFrame {
                 + "Tiempo: " + Functions.tiempo(ms);
     }
 
+    // Introducir: qué hueco usaría cada política para un bloque de "necesario" bytes. Se calcula ANTES
+    // de insertar y solo leyendo la avail list: el registro se guarda solo con la política del archivo
+    // (la marcada con *) y las otras se muestran para comparar.
+    private String textoPoliticas(int necesario) throws IOException {
+        int actual = avail.getPolitica();
+        int minimo = avail.getTamMinHueco();
+        long fin = avail.longitudArchivo();
+        String t = "Comparación de políticas (se usó " + POLITICAS[actual] + "; las otras son lo que habrían hecho).\n"
+                + "El registro ocupa " + necesario + " bytes; el tamaño mínimo de hueco es " + minimo + " bytes.\n\n"
+                + String.format("%-13s%-30s%s%n", "", "Hueco que usa", "Lo que sobra");
+        for (int p = 0; p < POLITICAS.length; p++) {
+            AvailList.Hueco h = avail.simularHueco(necesario, p);
+            String donde;
+            String sobra;
+            if (h == null) {
+                // ningún hueco alcanza: se escribe al final y el archivo crece
+                donde = "al final (offset " + fin + ")";
+                sobra = "nada (el archivo crece " + necesario + " bytes)";
+            } else {
+                donde = "offset " + h.offset + " (" + h.size + " bytes)";
+                int sobrante = h.size - necesario;
+                if (sobrante == 0) {
+                    sobra = "nada";
+                } else if (sobrante >= minimo) {
+                    sobra = sobrante + " bytes -> hueco nuevo";   // el hueco se divide
+                } else {
+                    sobra = sobrante + " bytes -> relleno";       // muy poco para ser hueco: queda dentro del registro
+                }
+            }
+            t += String.format("%-11s%-2s%-30s%s%n", POLITICAS[p], p == actual ? "*" : "", donde, sobra);
+        }
+        return t;
+    }
+
     private void abrirArchivo(File file) {
         String file_name = file.getName();
         if (file_name.contains(".")) {
@@ -2600,27 +2808,37 @@ public class GUI extends javax.swing.JFrame {
     }
     
     private void actualizarBotones() {
-        
-        if (archivo_actual != null) {
-            btnCampos.setEnabled(true);
-            btnRegistros.setEnabled(true);
-        }
-        else {
-            btnCampos.setEnabled(false);
-            btnRegistros.setEnabled(false);
-        }
-        
+        // Campos y Registros quedan siempre activos: un botón desactivado no responde al clic, y sin
+        // archivo abierto tiene que salir el aviso de dónde abrir o crear uno (AVISO_SIN_ARCHIVO)
+        btnCampos.setEnabled(true);
+        btnRegistros.setEnabled(true);
     }
     
     private void actualizarLista() {
         modelo_campos.clear();
+        // las llaves foráneas del archivo (están en su .fk), para marcar los campos que apuntan a otro archivo
+        ArrayList<LlavesForaneas.Referencia> foraneas = new ArrayList<>();
+        if (archivo_actual != null) {
+            try {
+                foraneas = LlavesForaneas.cargar(archivo_actual);
+            } catch (IOException ex) {
+                // si no se puede leer el .fk, la lista se muestra igual pero sin la marca de llave foránea
+            }
+        }
         for (int i = 0; i < campos.size(); i++) {
             Field f = campos.get(i);
             String indice = "";
             if (!esLlave(i) && f.isIndexable()) {
                 indice = f.isUnico() ? "  (índice único)" : "  (índice no único)";
             }
-            modelo_campos.addElement((esLlave(i) ? "[PK] " : "") + describir(f) + indice);
+            String foranea = "";
+            for (LlavesForaneas.Referencia r : foraneas) {
+                if (r.campo.equalsIgnoreCase(f.getName())) {
+                    foranea = "  (FK a " + r.archivoDestino + ")";
+                }
+            }
+            String defecto = f.has_dft() ? "" : "  (por defecto: " + textoDefecto(f) + ")";
+            modelo_campos.addElement((esLlave(i) ? "[PK] " : "") + describir(f) + defecto + indice + foranea);
         }
         jLabel8.setText(hayLlavePrimaria ? describir(campos.get(0)) : "Ninguna todavía");
     }
@@ -2635,6 +2853,27 @@ public class GUI extends javax.swing.JFrame {
                 + (f.isOpcional() ? "" : "  (obligatorio)")
                 + (f.has_dft() ? "  (sin valor por defecto)" : "");
         // el índice (único / no único) lo agrega actualizarLista
+    }
+
+    // el valor por defecto del campo como texto, para la lista de campos (el texto va entre comillas
+    // para que se vea cuando es vacío)
+    private String textoDefecto(Field field) {
+        if (field instanceof IntField int_field) {
+            return String.valueOf(int_field.getDft_data());
+        }
+        else if (field instanceof TextField txt_field) {
+            return "\"" + txt_field.getDft_data() + "\"";
+        }
+        else if (field instanceof DecimalField dec_field) {
+            return Double.toString(dec_field.getDft_data());
+        }
+        else if (field instanceof DateField dt_field) {
+            return String.format("%02d/%02d/%04d", dt_field.getDay(), dt_field.getMonth(), dt_field.getYear() - Short.MIN_VALUE);
+        }
+        else if (field instanceof BoolField bool_field) {
+            return bool_field.getDft_data() == 1 ? "Sí" : "No";
+        }
+        return "";
     }
 
     private void aviso(String mensaje) {
@@ -2824,13 +3063,13 @@ public class GUI extends javax.swing.JFrame {
 
     private void guardarCampos() {
         if (archivo_actual == null) {
-            aviso("No hay un archivo cargado. Creá o abrí uno desde el menú Archivo.");
+            aviso(AVISO_SIN_ARCHIVO);
             return;
         }
         try {
             if (est_campos_sin_guardar) {
                 if (hayRegistros()) {
-                    aviso("Este archivo ya tiene registros: cambiar su estructura requiere reescribirlo registro por registro (pendiente de implementar).");
+                    aviso("Este archivo ya tiene registros: no se puede cambiar su estructura.");
                     return;
                 }
                 // el archivo tiene que tener exactamente una llave primaria (en disco es el primer campo)
@@ -2919,7 +3158,7 @@ public class GUI extends javax.swing.JFrame {
 
     private void mostrarVistaArbol() {
         if (archivo_actual == null) {
-            aviso("No hay un archivo abierto.");
+            aviso(AVISO_SIN_ARCHIVO);
             return;
         }
         if (ventanaArbol == null) {
@@ -2957,7 +3196,7 @@ public class GUI extends javax.swing.JFrame {
         campos.clear();
         hayLlavePrimaria = false;
         actualizarLista();
-        txtArchivoActual.setText("[Archivo inválido!]");
+        txtArchivoActual.setText("[¡Archivo inválido!]");
         actualizarBotones();
         actualizarVistas();
         aviso(motivo);
@@ -3115,7 +3354,7 @@ public class GUI extends javax.swing.JFrame {
     // y se usa desde el próximo registro que se introduzca, modifique o mueva
     private void cambiarPolitica() {
         if (archivo_actual == null || avail == null) {
-            aviso("No hay un archivo abierto.");
+            aviso(AVISO_SIN_ARCHIVO);
             return;
         }
         try {
@@ -3147,7 +3386,7 @@ public class GUI extends javax.swing.JFrame {
 
     private void mostrarVistaAvail() {
         if (archivo_actual == null) {
-            aviso("No hay un archivo abierto.");
+            aviso(AVISO_SIN_ARCHIVO);
             return;
         }
         if (ventanaAvail == null) {
@@ -3169,7 +3408,7 @@ public class GUI extends javax.swing.JFrame {
 
     private void mostrarVistaEspacio() {
         if (archivo_actual == null) {
-            aviso("No hay un archivo abierto.");
+            aviso(AVISO_SIN_ARCHIVO);
             return;
         }
         if (ventanaEspacio == null) {
@@ -3225,8 +3464,10 @@ public class GUI extends javax.swing.JFrame {
     private javax.swing.JButton TextoAceptar;
     private javax.swing.JSpinner TextoSpinner;
     private javax.swing.JTextField TextotxtField;
+    private javax.swing.JToggleButton btnBorrarBusquedaRegsitro;
     private javax.swing.JToggleButton btnBorrarRegsitro;
     private javax.swing.JButton btnBuscarRegistro;
+    private javax.swing.JButton btnBuscarYCompararRegistro;
     private javax.swing.JButton btnCambiarLlave;
     private javax.swing.JToggleButton btnCampos;
     private javax.swing.JButton btnCargarRegistros;
@@ -3267,8 +3508,12 @@ public class GUI extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel26;
     private javax.swing.JLabel jLabel27;
     private javax.swing.JLabel jLabel28;
+    private javax.swing.JLabel jLabel29;
     private javax.swing.JLabel jLabel3;
     private javax.swing.JLabel jLabel30;
+    private javax.swing.JLabel jLabel31;
+    private javax.swing.JLabel jLabel32;
+    private javax.swing.JLabel jLabel33;
     private javax.swing.JLabel jLabel4;
     private javax.swing.JLabel jLabel5;
     private javax.swing.JLabel jLabel6;

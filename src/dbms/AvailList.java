@@ -423,8 +423,20 @@ public class AvailList {
         }
     }
 
+    // Para comparar las políticas al insertar: el hueco que elegiría "politica" para un bloque de
+    // "necesario" bytes, SIN cambiar nada del archivo (solo recorre la lista). null = ningún hueco
+    // alcanza y el registro iría al final del archivo.
+    public Hueco simularHueco(int necesario, int politica) throws IOException {
+        RandomAccessFile raf = abrir("r");
+        try {
+            return elegirHueco(raf, necesario, politica);
+        } finally {
+            cerrar(raf);
+        }
+    }
+
     private Hueco reservarEn(RandomAccessFile raf, int necesario) throws IOException {
-        Hueco elegido = elegirHueco(raf, necesario);
+        Hueco elegido = elegirHueco(raf, necesario, leerByte(raf, POS_POLITICA));
         if (elegido == null) {
             return null;
         }
@@ -448,8 +460,7 @@ public class AvailList {
     }
 
     // Recorro la lista y me quedo con el hueco que pida la política.
-    private Hueco elegirHueco(RandomAccessFile raf, int necesario) throws IOException {
-        int politica = leerByte(raf, POS_POLITICA);
+    private Hueco elegirHueco(RandomAccessFile raf, int necesario, int politica) throws IOException {
         int maxPasos = maxPasos(raf);
         int pasos = 0;
 
