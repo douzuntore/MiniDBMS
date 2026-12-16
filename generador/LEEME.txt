@@ -1,0 +1,85 @@
+GENERADOR DE DATOS DE PRUEBA - AEROLINEA REGIONAL
+
+Este programa NO es parte del DBMS. Lo dejamos aparte (fuera de src/) a proposito, porque el proyecto
+no puede tener la estructura ni los datos del caso de prueba escritos en el codigo. Lo unico que hace
+es escribir archivos CSV. Los archivos se crean desde la interfaz y despues se llenan con
+"Cargar Registros de Prueba".
+
+Antes lo teniamos dentro de src/dbms y armaba los .dat directo, pero cada vez que cambiabamos el
+encabezado se rompia, asi que lo pasamos a CSV.
+
+
+COMO CORRERLO
+
+Se necesita Java 21 o mas nuevo. Si no tienen java en el PATH, sirve el que trae NetBeans:
+  C:\Program Files\Apache NetBeans\jdk\bin
+
+Desde la carpeta del proyecto (MiniDBMS):
+
+  javac -encoding UTF-8 -d generador/bin generador/GeneradorAerolinea.java
+  java -cp generador/bin GeneradorAerolinea datos_prueba
+
+Eso deja los CSV en la carpeta datos_prueba. Tambien se le puede pasar cuantas reservas queremos y una
+semilla:
+
+  java -cp generador/bin GeneradorAerolinea datos_100k 100000      (para el punto extra)
+  java -cp generador/bin GeneradorAerolinea otros 10000 7          (otros datos)
+
+Con la misma semilla siempre salen los mismos datos (por defecto es 2026).
+
+
+QUE GENERA
+
+  Aeropuertos.csv          50 aeropuertos
+  Vuelos.csv               1,000 vuelos en 2026. Los ultimos 20 no tienen reservas
+  Pasajeros.csv            5,000 pasajeros, como el 15% sin correo
+  Reservas.csv             10,000 reservas (o las que pidamos), mas o menos 20% canceladas
+  Reservas_nuevas.csv      reservas para meter DESPUES de borrar las canceladas
+  Reservas_invalidas.csv   9 filas que el programa tiene que rechazar
+  resumen.txt              datos para la demo: el vuelo con mas reservas, cuantas canceladas, etc.
+
+Algunas cosas que metimos para probar:
+- Observaciones va de vacio hasta 300 bytes, para que la avail list tenga huecos de todos los tamaños.
+  Algunas traen comas, comillas, ; y | para ver que no se rompe el registro.
+- En Reservas_nuevas la mitad trae Observaciones cortas y la otra mitad largas. Asi se nota la
+  diferencia entre first-fit, best-fit y worst-fit.
+- En Reservas_invalidas hay: un VueloID y un PasajeroID que no existen, un ReservaID repetido, un
+  asiento muy largo, la fecha 31/02, un precio en letras, un entero mal escrito, Observaciones de mas
+  de 300 bytes y una fila sin llave primaria. Ninguna deberia entrar.
+
+El CSV tiene los nombres de los campos en la primera fila, separado por comas, fechas dd/mm/aaaa,
+booleanos 1/0, decimales con punto y en UTF-8.
+
+
+CAMPOS PARA CREAR EN LA INTERFAZ
+
+Los nombres tienen que ser iguales a los del CSV (mayusculas no importan). Crearlos y cargarlos en
+este orden para que las llaves foraneas encuentren los registros:
+
+  Aeropuertos: AeropuertoID texto 3 (llave primaria), Nombre texto 80, Ciudad texto 60, Pais texto 40,
+               ZonaHoraria texto 40
+
+  Vuelos:      VueloID entero (llave primaria), NumeroVuelo texto 8, OrigenID texto 3 (foranea a
+               Aeropuertos), DestinoID texto 3 (foranea a Aeropuertos), FechaSalida fecha (indice no
+               unico), DuracionMin entero, Capacidad entero, EstadoVuelo texto 15, TarifaBase decimal
+
+  Pasajeros:   PasajeroID entero (llave primaria), NombreCompleto texto 100, Documento texto 20 (indice
+               unico), Nacionalidad texto 40, FechaNacimiento fecha, Correo texto 100 (opcional),
+               ViajeroFrecuente booleano
+
+  Reservas:    ReservaID entero (llave primaria), PasajeroID entero (foranea a Pasajeros), VueloID
+               entero (foranea a Vuelos, indice no unico), Asiento texto 4, Clase texto 15,
+               EstadoReserva texto 15 (indice no unico), FechaReserva fecha, Precio decimal,
+               Observaciones texto 300 (opcional)
+
+
+PARA PROBAR
+
+1. Cargar Reservas.csv y ver la informacion del archivo (tamaño, huecos, fragmentacion).
+2. Cargar Reservas_invalidas.csv: tienen que salir 0 insertadas y 9 rechazadas.
+3. En Reservas buscar VueloID=<el vuelo de resumen.txt> y ver la comparacion con y sin indice.
+   En Vuelos buscar FechaSalida=01/03/2026..31/03/2026.
+4. Intentar borrar el vuelo con reservas (no deja) y uno del 981 al 1000 (si deja).
+5. Borrar las canceladas y cargar Reservas_nuevas.csv. El archivo casi no deberia crecer porque usa
+   los huecos.
+6. Hacer lo del paso 1 y 5 con cada politica y apuntar los numeros para la documentacion.
