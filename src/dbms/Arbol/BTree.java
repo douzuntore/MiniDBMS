@@ -10,7 +10,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardCopyOption;// opción REPLACE_EXISTING para reemplazar el archivo si ya existe
 import java.util.ArrayList;
 
 /**
@@ -27,19 +27,19 @@ import java.util.ArrayList;
  */
 public class BTree {
 
-    private static final int MAGIC = 0x4D424954; // "MBIT"
+    private static final int MAGIC = 0x4D424954; // "MBIT" firma al inicio del archivo
 
-    private int nodesVisited = 0;
-    private int count = 0;
+    private int nodesVisited = 0; //para la métrica de nodos visitados
+    private int count = 0; //cantidad de llaves del árbol
 
-    //<editor-fold defaultstate="collapsed" desc="BNode class">
+    
     class BNode {
 
         ArrayList<Key> keys = new ArrayList<>();
         ArrayList<BNode> children;
         int t;
 
-        int search_pos = 0;
+        int search_pos = 0;//posición que deja la última búsqueda
 
         BNode(int t, boolean is_leaf) {
             this.t = t;
@@ -208,24 +208,24 @@ public class BTree {
         }
 
         // recorrido en orden visitando solo los nodos que intersectan [lo, hi]
-        void range(Key lo, Key hi, ArrayList<Key> out) {
+        void range(Key lo, Key hi, ArrayList<Key> out) { // agrega a out las llaves entre lo y hi, en orden
             nodesVisited++;
             int i = 0;
-            while (i < keys.size() && keys.get(i).compareTo(lo) < 0) {
+            while (i < keys.size() && keys.get(i).compareTo(lo) < 0) {//salta las llaves menores que lo
                 i++;
             }
-            for (; i < keys.size(); i++) {
+            for (; i < keys.size(); i++) {//desde la primera llave >= lo
                 if (children != null) {
-                    children.get(i).range(lo, hi, out);
+                    children.get(i).range(lo, hi, out);//primero el hijo izquierdo (sus llaves son menores)
                 }
-                Key k = keys.get(i);
-                if (k.compareTo(hi) > 0) {
+                Key k = keys.get(i); //llave actual
+                if (k.compareTo(hi) > 0) { //si ya pasó de hi, termina
                     return;
                 }
-                out.add(k);
+                out.add(k); // está en el rango
             }
-            if (children != null) {
-                children.get(keys.size()).range(lo, hi, out);
+            if (children != null) {//si no es hoja
+                children.get(keys.size()).range(lo, hi, out);//falta el último hijo (el de las llaves mayores)
             }
         }
 
@@ -233,20 +233,20 @@ public class BTree {
         void enOrden(ArrayList<Key> out) {
             nodesVisited++;
             for (int i = 0; i < keys.size(); i++) {
-                if (children != null) {
+                if (children != null) { // primero las llaves del hijo izquierdo
                     children.get(i).enOrden(out);
                 }
                 out.add(keys.get(i));
             }
             if (children != null) {
-                children.get(keys.size()).enOrden(out);
+                children.get(keys.size()).enOrden(out); //al final el ultimo hijo
             }
         }
 
-        void escribir(DataOutputStream out) throws IOException {
+        void escribir(DataOutputStream out) throws IOException { //escribe este nodo y sus hijos en el archivo de índice
             out.writeBoolean(children == null);
-            out.writeInt(keys.size());
-            for (Key k : keys) {
+            out.writeInt(keys.size());//cuantas llaves
+            for (Key k : keys) {//cada llave
                 out.writeInt(k.key.length);
                 out.write(k.key);
                 out.writeInt(k.offset);
@@ -258,7 +258,8 @@ public class BTree {
             }
         }
     }
-    //</editor-fold>
+    //fin clase nodo
+   
 
     BNode root;
     int degree;
@@ -331,14 +332,14 @@ public class BTree {
         return true;
     }
 
-    // para índices ÚNICOS (la llave no cambia, solo dónde está el registro).
-    // En índices NO únicos el offset forma parte de la llave: ahí es delete + insert.
+    // para índices únicos (la llave no cambia, solo dónde está el registro).
+    // En índices no únicos el offset forma parte de la llave: ahí es delete + insert.
     public boolean actualizarOffset(Key k, int nuevoOffset) {
-        BNode n = root.search(k);
-        if (n == null) {
+        BNode n = root.search(k);//busca el nodo de la llave
+        if (n == null) {//no está
             return false;
         }
-        n.keys.get(n.search_pos).offset = nuevoOffset;
+        n.keys.get(n.search_pos).offset = nuevoOffset; //cambia el offset de la llave
         return true;
     }
 
@@ -351,7 +352,7 @@ public class BTree {
         return out;
     }
 
-    // todas las llaves en orden (para verificar el índice contra el archivo de datos)
+    // todas las llaves en orden para verificar el índice contra el archivo de datos
     public ArrayList<Key> todas() {
         ArrayList<Key> out = new ArrayList<>();
         root.enOrden(out);
@@ -360,38 +361,38 @@ public class BTree {
 
     // para la vista del árbol: nivel -> nodo -> llaves
     public ArrayList<ArrayList<ArrayList<Key>>> nodosPorNivel() {
-        ArrayList<ArrayList<ArrayList<Key>>> niveles = new ArrayList<>();
-        ArrayList<BNode> actual = new ArrayList<>();
+        ArrayList<ArrayList<ArrayList<Key>>> niveles = new ArrayList<>();//lista de niveles
+        ArrayList<BNode> actual = new ArrayList<>(); // nodos del nivel que se esta recorriendo
         actual.add(root);
-        while (!actual.isEmpty()) {
-            ArrayList<ArrayList<Key>> nivel = new ArrayList<>();
-            ArrayList<BNode> siguiente = new ArrayList<>();
-            for (BNode n : actual) {
-                nivel.add(new ArrayList<>(n.keys));
+        while (!actual.isEmpty()) {//mientras haya nodos en el nivel
+            ArrayList<ArrayList<Key>> nivel = new ArrayList<>();//llaves de cada nodo en este nivel
+            ArrayList<BNode> siguiente = new ArrayList<>();// los nodos del nivel de abajo
+            for (BNode n : actual) {//por cada nodo del nivel
+                nivel.add(new ArrayList<>(n.keys));//copia las llaves
                 if (n.children != null) {
-                    siguiente.addAll(n.children);
+                    siguiente.addAll(n.children);//sus hijos van al siguiente nivel
                 }
             }
-            niveles.add(nivel);
-            actual = siguiente;
+            niveles.add(nivel);//agrega el nivel terminado
+            actual = siguiente;//baja al siguiente nivel
         }
         return niveles;
     }
 
     // persistencia
 
-    public void guardar(File archivo) throws IOException {
-        File tmp = new File(archivo.getPath() + ".tmp");
-        try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(tmp)))) {
+    public void guardar(File archivo) throws IOException {//guarda el árbol en su archivo de índice
+        File tmp = new File(archivo.getPath() + ".tmp");//se escribe en un temporal
+        try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(tmp)))) {//abre tmp
             out.writeInt(MAGIC);
             out.writeInt(degree);
             out.writeInt(count);
             root.escribir(out);
         }
-        Files.move(tmp.toPath(), archivo.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        Files.move(tmp.toPath(), archivo.toPath(), StandardCopyOption.REPLACE_EXISTING);//reemplaza el viejo por el temporal; así, si falla algo, el viejo no se pierde
     }
 
-    public static BTree cargar(File archivo) throws IOException {
+    public static BTree cargar(File archivo) throws IOException { //lee el árbol desde su archivo de índice
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(archivo)))) {
             if (in.readInt() != MAGIC) {
                 throw new IOException("El archivo no es un índice válido");
@@ -416,26 +417,26 @@ public class BTree {
         if (profundidad > 64) {
             throw new IOException("El archivo de índice está dañado");
         }
-        boolean hoja = in.readBoolean();
-        int n = in.readInt();
+        boolean hoja = in.readBoolean();//lee si es hoja
+        int n = in.readInt();//cantidad de llaves
         if (n < 0 || n > degree - 1) {
             throw new IOException("El archivo de índice está dañado");
         }
         BNode nodo = new BNode(degree, hoja);
-        for (int i = 0; i < n; i++) {
-            int largo = in.readInt();
-            if (largo < 0 || largo > 1_000_000) {
+        for (int i = 0; i < n; i++) {//lee cada llave
+            int largo = in.readInt();//largo de la llave
+            if (largo < 0 || largo > 1_000_000) {//un largo imposible indica que el archivo está dañado
                 throw new IOException("El archivo de índice está dañado");
             }
-            byte[] b = new byte[largo];
-            in.readFully(b);
-            nodo.keys.add(new Key(b, in.readInt()));
+            byte[] b = new byte[largo];//bytes para la llave
+            in.readFully(b);//lee todos los bytes
+            nodo.keys.add(new Key(b, in.readInt())); //arma la llave con sus bytes y el offset que viene después
         }
         if (!hoja) {
             for (int i = 0; i <= n; i++) {
-                nodo.children.add(leerNodo(in, profundidad + 1));
+                nodo.children.add(leerNodo(in, profundidad + 1));//lee cada hijo de forma recursiva
             }
         }
-        return nodo;
+        return nodo;//retorna el nodo leido
     }
 }
