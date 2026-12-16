@@ -27,6 +27,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.filechooser.FileFilter;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -47,7 +48,7 @@ public class GUI extends javax.swing.JFrame {
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(GUI.class.getName());
     // campos renombrados que todavía no se guardaron, en orden: {nombre viejo, nombre nuevo}.
     // Al guardar se aplican a las declaraciones de llaves foráneas (.fk), que guardan los nombres.
-    private final ArrayList<String[]> renombresPendientes = new ArrayList<>();
+    private final ArrayList<String[]> renombres_pendientes = new ArrayList<>();
 
     // ---- registros / avail list / índices
     private static final int PAGINA = 10;              // registros por página (nunca más en memoria)
@@ -56,14 +57,14 @@ public class GUI extends javax.swing.JFrame {
     // La llave primaria siempre ocupa la posición 0 de "campos", pero solo cuando el usuario ya la eligió.
     // En disco, si el archivo tiene campos, el primero es la llave (Guardar no deja guardar sin llave).
     private boolean hayLlavePrimaria = false;
-    private boolean indicesSucios = false;             // hay cambios en los árboles que no están en disco
-    private boolean estructuraSinGuardar = false;      // se editaron campos y falta Archivo > Guardar
-    private final ArrayList<Integer> iniciosPagina = new ArrayList<>();
+    private boolean indices_no_escritos = false;             // hay cambios en los árboles que no están en disco
+    private boolean est_campos_sin_guardar = false;      // se editaron campos y falta Archivo > Guardar
+    private final ArrayList<Integer> offsets_pagina = new ArrayList<>();
     private int paginaActual = 0;
     private int proximoInicio = -1;
     // Resultado de la búsqueda que se está mostrando: solo los offsets de los registros encontrados
     // (los registros se leen de disco de a una página). null = se está listando el archivo.
-    private ArrayList<Integer> resultadosBusqueda = null;
+    private ArrayList<Integer> resultados_busqueda = null;
     private final javax.swing.JLabel lblPagina = new javax.swing.JLabel(" ");
     private int registrosActivos=0;
 
@@ -213,8 +214,25 @@ public class GUI extends javax.swing.JFrame {
         jmiAbrir = new javax.swing.JMenuItem();
         jmiGuardar = new javax.swing.JMenuItem();
         JMICerrar = new javax.swing.JMenuItem();
-        JMISalir = new javax.swing.JMenuItem();
         JMIExportar = new javax.swing.JMenuItem();
+        JMISalir = new javax.swing.JMenuItem();
+
+        File_Chooser.setFileFilter(new FileFilter() {
+            public boolean accept(File f) {
+                if (f == null) {
+                    return false;
+                }
+                if (f.isDirectory()) {
+                    return true; // navegacion de carpetas
+                }
+                // solo aceptar archivos .dat
+                return f.isFile() && f.getName().toLowerCase().endsWith(".dat");
+            }
+            @Override
+            public String getDescription() {
+                return "Archivo .dat";
+            }
+        });
 
         DialogEntero.setModal(true);
 
@@ -1107,6 +1125,7 @@ public class GUI extends javax.swing.JFrame {
 
                 abrirArchivo(f);
                 
+                // ocultar paneles de menu registros, menu campos
                 ocultarPaneles();
 
             }
@@ -1114,8 +1133,7 @@ public class GUI extends javax.swing.JFrame {
         catch (Exception e) {
             
         }
-        
-        
+        // habilitar botones si hay archivo abierto
         actualizarBotones();
     }//GEN-LAST:event_jmiAbrirActionPerformed
 
@@ -1129,21 +1147,23 @@ public class GUI extends javax.swing.JFrame {
         
         if (File_Chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
             
+            // construcción de variable para archivo .dat
             File f = File_Chooser.getSelectedFile();
             String file_name = f.getName();
             if (file_name.contains(".")) {
                 file_name = file_name.split("\\.")[0];
             }
-            File new_name = new File(f.getParent(), file_name + ".dat");
-            if (new_name.exists() && !reemplazarArchivoExistente(new_name, file_name)) {
+            File dat_file = new File(f.getParent(), file_name + ".dat");
+            if (dat_file.exists() && !reemplazarArchivoExistente(dat_file, file_name)) {
                 return;
             }
-            new_name.delete();
-            f = new_name;
+            dat_file.delete();
+            f = dat_file;
 
-            // los índices viven en sus archivos .arbol (Nombre.iN.arbol); se borran los de un archivo viejo con el mismo nombre
+            // los índices viven en sus archivos .arbol (nombre.iN.arbol); se borran los de un archivo viejo con el mismo nombre
             borrarArchivosDeArbol(f.getParentFile(), file_name);
 
+            // solicitar politica de avail list
             int av_policy; do
             {
                 av_policy = elegirPoliticaAvail("Elige la política del avail list:", AvailList.PRIMER_AJUSTE);
@@ -1151,7 +1171,7 @@ public class GUI extends javax.swing.JFrame {
             while (av_policy == JOptionPane.CLOSED_OPTION);
 
             try {
-                //creacion de archivo
+                // creacion de archivo
                 f.createNewFile();
 
                 // escritura de encabezado
@@ -1172,10 +1192,10 @@ public class GUI extends javax.swing.JFrame {
         
     }//GEN-LAST:event_jmiCrearActionPerformed
 
-    // Crear con el nombre de un archivo que ya existe lo reemplaza: se pregunta antes y se borran también
-    // sus llaves foráneas (.fk), que si no quedarían para el archivo nuevo. Si otros archivos tienen
+    // crear con el nombre de un archivo que ya existe lo reemplaza: se pregunta antes y se borran también
+    // sus llaves foráneas (.fk), que si no quedarían para el archivo nuevo. si otros archivos tienen
     // llaves foráneas hacia él no se deja, igual que no se deja cambiar su llave primaria.
-    // Devuelve true si se puede reemplazar.
+    // devuelve true si se puede reemplazar.
     private boolean reemplazarArchivoExistente(File dat, String nombre) {
         try {
             String motivo = LlavesForaneas.motivoNoCambiarLlave(dat);
@@ -1216,7 +1236,7 @@ public class GUI extends javax.swing.JFrame {
         }
         else {
             // si hay cambios de campos sin guardar se pregunta, igual que al salir
-            if (estructuraSinGuardar) {
+            if (est_campos_sin_guardar) {
                 int r = JOptionPane.showConfirmDialog(this,
                         "Hay cambios en los campos sin guardar.\n¿Guardarlos antes de cerrar?",
                         "Cerrar archivo", JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
@@ -1225,13 +1245,17 @@ public class GUI extends javax.swing.JFrame {
                 }
                 if (r == JOptionPane.YES_OPTION) {
                     guardarCampos();
-                    if (estructuraSinGuardar) {
+                    if (est_campos_sin_guardar) {
                         return;   // no se pudo guardar (ya se avisó el motivo): el archivo sigue abierto
                     }
                 }
             }
+            // cerrar el area de registros
             cerrarRegistros();
+            
             archivo_actual = null;
+            
+            // evitar que las visualizaciones se abran, sin un archivo
             actualizarVistas();
             aviso("Archivo cerrado exitosamente");
         }
@@ -1251,6 +1275,8 @@ public class GUI extends javax.swing.JFrame {
     }//GEN-LAST:event_chkCrearObligatorioActionPerformed
 
     private void EnteroAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_EnteroAceptarActionPerformed
+        // creacion de campo tipo entero, con valor por defecto
+        // conseguir valor por defecto
         int valor = (int) EnteroJSpinner.getValue();
         try {
             campoResultado = new IntField(nombrePendiente, opcionalPendiente, false, valor);
@@ -1262,11 +1288,14 @@ public class GUI extends javax.swing.JFrame {
     }//GEN-LAST:event_EnteroAceptarActionPerformed
 
     private void TextoAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_TextoAceptarActionPerformed
+        // creacion de campo tipo texto, con valor por defecto
+        // conseguir tamaño max
         int max = (int) TextoSpinner.getValue();
         if (max <= 0) {
             avisoEn(DialogTexto, "La longitud máxima debe ser de al menos 1 carácter.");
             return;
         }
+        // conseguir valor por defecto
         String defecto = TextotxtField.getText();
         int bytes = defecto.getBytes(StandardCharsets.UTF_8).length;
         if (bytes > max) {
@@ -1284,7 +1313,9 @@ public class GUI extends javax.swing.JFrame {
     }//GEN-LAST:event_TextoAceptarActionPerformed
 
     private void DecimalAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_DecimalAceptarActionPerformed
-       String defecto = DecimaltxtField.getText().trim().replace(',', '.');
+        // creacion de campo tipo decimal, con valor por defecto
+        // conseguir valor por defecto
+        String defecto = DecimaltxtField.getText().trim().replace(',', '.');
         if (defecto.isEmpty()) {
             avisoEn(DialogDecimal, "Escribí el valor por defecto (por ejemplo 10.47).\nSi no querés uno, cerrá esta ventana y usá la opción sin valor por defecto.");
             return;
@@ -1310,6 +1341,8 @@ public class GUI extends javax.swing.JFrame {
     }//GEN-LAST:event_DecimalAceptarActionPerformed
 
     private void FechaAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_FechaAceptarActionPerformed
+        // creacion de campo tipo fecha, con valor por defecto
+        // conseguir valor por defecto
         int dia = (int) FechaDiaSpinner.getValue();
         int mes = (int) FechaMesSpinner.getValue();
         int anio = (int) FechaAnioSpinner.getValue();
@@ -1329,6 +1362,8 @@ public class GUI extends javax.swing.JFrame {
     }//GEN-LAST:event_FechaAceptarActionPerformed
 
     private void BooleanoAceptarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BooleanoAceptarActionPerformed
+        // creacion de campo tipo booleano, con valor por defecto
+        // conseguir valor por defecto
         boolean valor = "True".equals(BooleandoTFCmbBox.getSelectedItem());
         try {
             campoResultado = new BoolField(nombrePendiente, opcionalPendiente, false, valor);
@@ -1373,7 +1408,7 @@ public class GUI extends javax.swing.JFrame {
             chkCrearObligatorio.setEnabled(true);
             chkCrearIndexable.setEnabled(true);
         }
-        estructuraSinGuardar = true;
+        est_campos_sin_guardar = true;
         actualizarLista();
         txtCrearNombreCampo.setText("");
     }//GEN-LAST:event_Btn_Def_ValoresActionPerformed
@@ -1424,9 +1459,9 @@ public class GUI extends javax.swing.JFrame {
         nuevo.setOrdenIndice(actual.getOrdenIndice());   // el campo nuevo conserva el orden de su índice
         campos.set(i, nuevo);
         if (!actual.getName().equals(nombre)) {
-            renombresPendientes.add(new String[]{actual.getName(), nombre});
+            renombres_pendientes.add(new String[]{actual.getName(), nombre});
         }
-        estructuraSinGuardar = true;
+        est_campos_sin_guardar = true;
         actualizarLista();
         Lista_Campos.setSelectedIndex(i);
     }//GEN-LAST:event_btnModificarCampoActionPerformed
@@ -1492,7 +1527,7 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         campos.remove(i);
-        estructuraSinGuardar = true;
+        est_campos_sin_guardar = true;
         actualizarLista();
     }//GEN-LAST:event_btnEliminarCampoActionPerformed
 
@@ -1566,7 +1601,7 @@ public class GUI extends javax.swing.JFrame {
             return;   // cerró la ventanita de único / no único
         }
         campos.add(nuevo);
-        estructuraSinGuardar = true;
+        est_campos_sin_guardar = true;
         actualizarLista();
         txtCrearNombreCampo.setText("");
     }//GEN-LAST:event_Btn_Sin_DefectoActionPerformed
@@ -1628,7 +1663,7 @@ public class GUI extends javax.swing.JFrame {
         nueva.setIndice(true, true);
         campos.add(0, nueva);
         hayLlavePrimaria = true;
-        estructuraSinGuardar = true;
+        est_campos_sin_guardar = true;
         actualizarLista();
         Lista_Campos.setSelectedIndex(0);
         return true;
@@ -1769,7 +1804,7 @@ public class GUI extends javax.swing.JFrame {
                 int offset = nuevo.modificar(avail, indices, actual);   // en el mismo lugar o se mueve
                 double ms = (System.nanoTime() - t0) / 1e6;
 
-                indicesSucios = true;
+                indices_no_escritos = true;
                 actualizarVistas();
                 listarDesdeInicio();
                 String texto;
@@ -1831,7 +1866,7 @@ public class GUI extends javax.swing.JFrame {
         setCursor(java.awt.Cursor.getDefaultCursor());
 
         if (carga.insertados > 0) {
-            indicesSucios = true;
+            indices_no_escritos = true;
             guardarIndicesSilencioso();   // muchos cambios de golpe: los árboles se guardan ya
         }
         actualizarVistas();
@@ -1847,15 +1882,15 @@ public class GUI extends javax.swing.JFrame {
         }
         // qué se exporta: el archivo completo o lo que está mostrando la tabla después de Buscar
         ArrayList<Integer> offsets = null;
-        if (resultadosBusqueda != null) {
-            Object[] que = {"Archivo completo", "Resultado de la búsqueda (" + resultadosBusqueda.size() + ")", "Cancelar"};
+        if (resultados_busqueda != null) {
+            Object[] que = {"Archivo completo", "Resultado de la búsqueda (" + resultados_busqueda.size() + ")", "Cancelar"};
             int q = JOptionPane.showOptionDialog(this, "¿Qué registros querés exportar?", "Exportar",
                     JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, que, que[0]);
             if (q != 0 && q != 1) {
                 return;
             }
             if (q == 1) {
-                offsets = resultadosBusqueda;
+                offsets = resultados_busqueda;
             }
         }
         Object[] formatos = {"JSON", "XML (con su XSD)", "Cancelar"};
@@ -1969,7 +2004,7 @@ public class GUI extends javax.swing.JFrame {
     // Las llaves foráneas se guardan en el .fk al momento y con los nombres de campo guardados en el archivo.
     // Si hay campos modificados sin guardar, esos nombres pueden no coincidir con los de la lista.
     private boolean bloqueadoPorCamposSinGuardar() {
-        if (estructuraSinGuardar) {
+        if (est_campos_sin_guardar) {
             aviso("Hay cambios en los campos sin guardar.\nUsá Archivo > Guardar antes de definir o quitar llaves foráneas.");
             return true;
         }
@@ -1978,9 +2013,9 @@ public class GUI extends javax.swing.JFrame {
 
     // nombre con el que el campo está guardado en el archivo (antes de los renombres sin guardar)
     private String nombreGuardado(String nombre) {
-        for (int k = renombresPendientes.size() - 1; k >= 0; k--) {
-            if (renombresPendientes.get(k)[1].equals(nombre)) {
-                nombre = renombresPendientes.get(k)[0];
+        for (int k = renombres_pendientes.size() - 1; k >= 0; k--) {
+            if (renombres_pendientes.get(k)[1].equals(nombre)) {
+                nombre = renombres_pendientes.get(k)[0];
             }
         }
         return nombre;
@@ -2011,7 +2046,7 @@ public class GUI extends javax.swing.JFrame {
             aviso("No hay un archivo abierto.");
             return false;
         }
-        if (estructuraSinGuardar) {
+        if (est_campos_sin_guardar) {
             aviso("Cambiaste los campos y todavía no los guardaste.\nUsá Archivo > Guardar antes de trabajar con registros.");
             return false;
         }
@@ -2075,7 +2110,7 @@ public class GUI extends javax.swing.JFrame {
         }
         if (reconstruir) {
             Registro.reconstruirIndices(avail, campos, indices);
-            indicesSucios = true;
+            indices_no_escritos = true;
         }
     }
 
@@ -2084,13 +2119,16 @@ public class GUI extends javax.swing.JFrame {
     }
 
     private void guardarIndices() throws IOException {
-        if (!indicesSucios) {
+        // revisar si los indices ya estan escritos
+        if (!indices_no_escritos) {
             return;
         }
+        // ir por cada indice y guardar su .arbol
         for (Indice ix : indices) {
             ix.guardar();
         }
-        indicesSucios = false;
+        // cambiar flag, los indices ya fueron escritos
+        indices_no_escritos = false;
     }
 
     private void guardarIndicesSilencioso() {
@@ -2105,10 +2143,12 @@ public class GUI extends javax.swing.JFrame {
         guardarIndicesSilencioso();
         indices.clear();
         avail = null;
-        estructuraSinGuardar = false;
-        renombresPendientes.clear();   // cerrar sin guardar descarta los cambios de campos
-        iniciosPagina.clear();
-        resultadosBusqueda = null;
+        est_campos_sin_guardar = false;
+        renombres_pendientes.clear();   // cerrar sin guardar descarta los cambios de campos
+        offsets_pagina.clear();
+        resultados_busqueda = null;
+        
+        // limpiar cosas de gui
         JTRegistros.setModel(new DefaultTableModel());
         lblPagina.setText(" ");
     }
@@ -2147,14 +2187,14 @@ public class GUI extends javax.swing.JFrame {
     }
 
     private void listarDesdeInicio() {
-        resultadosBusqueda = null;   // se deja de mostrar la búsqueda (sus offsets pueden haber cambiado)
+        resultados_busqueda = null;   // se deja de mostrar la búsqueda (sus offsets pueden haber cambiado)
         if (avail == null || archivo_actual == null) {
             return;
         }
         try {
-            iniciosPagina.clear();
+            offsets_pagina.clear();
             paginaActual = 0;
-            iniciosPagina.add(Registro.primerActivo(avail));
+            offsets_pagina.add(Registro.primerActivo(avail));
             mostrarPagina();
         } catch (IOException | RuntimeException ex) {
             aviso("No se pudieron listar los registros: " + ex.getMessage());
@@ -2163,19 +2203,19 @@ public class GUI extends javax.swing.JFrame {
 
     private void mostrarPagina() throws IOException {
         DefaultTableModel modelo = nuevoModelo();
-        if (resultadosBusqueda != null) {
+        if (resultados_busqueda != null) {
             // resultado de una búsqueda: se leen de disco solo los registros de esta página
             int desde = paginaActual * PAGINA;
-            int hasta = Math.min(desde + PAGINA, resultadosBusqueda.size());
+            int hasta = Math.min(desde + PAGINA, resultados_busqueda.size());
             for (int i = desde; i < hasta; i++) {
-                modelo.addRow(Registro.leer(avail, campos, resultadosBusqueda.get(i)).comoTextos());
+                modelo.addRow(Registro.leer(avail, campos, resultados_busqueda.get(i)).comoTextos());
             }
             JTRegistros.setModel(modelo);
-            lblPagina.setText("Búsqueda: " + resultadosBusqueda.size() + " resultados · página " + (paginaActual + 1)
+            lblPagina.setText("Búsqueda: " + resultados_busqueda.size() + " resultados · página " + (paginaActual + 1)
                     + " de " + paginasBusqueda() + "   (\"Listar todo\" vuelve al archivo)");
             return;
         }
-        int off = iniciosPagina.get(paginaActual);
+        int off = offsets_pagina.get(paginaActual);
         int n = 0;
         while (off != -1 && n < PAGINA) {
             modelo.addRow(Registro.leer(avail, campos, off).comoTextos());
@@ -2188,11 +2228,11 @@ public class GUI extends javax.swing.JFrame {
     }
 
     private int paginasBusqueda() {
-        return Math.max(1, (resultadosBusqueda.size() + PAGINA - 1) / PAGINA);
+        return Math.max(1, (resultados_busqueda.size() + PAGINA - 1) / PAGINA);
     }
 
     private void cambiarPagina(int direccion) {
-        if (avail != null && resultadosBusqueda != null) {
+        if (avail != null && resultados_busqueda != null) {
             int nueva = paginaActual + direccion;
             if (nueva < 0 || nueva >= paginasBusqueda()) {
                 return;
@@ -2205,7 +2245,7 @@ public class GUI extends javax.swing.JFrame {
             }
             return;
         }
-        if (avail == null || iniciosPagina.isEmpty()) {
+        if (avail == null || offsets_pagina.isEmpty()) {
             return;
         }
         try {
@@ -2213,8 +2253,8 @@ public class GUI extends javax.swing.JFrame {
                 if (proximoInicio == -1) {
                     return;
                 }
-                if (iniciosPagina.size() == paginaActual + 1) {
-                    iniciosPagina.add(proximoInicio);
+                if (offsets_pagina.size() == paginaActual + 1) {
+                    offsets_pagina.add(proximoInicio);
                 }
                 paginaActual++;
             } else {
@@ -2301,7 +2341,7 @@ public class GUI extends javax.swing.JFrame {
                 int offset = r.insertar(avail, indices); // hueco de la avail list o final del archivo
                 double ms = (System.nanoTime() - t0) / 1e6;
 
-                indicesSucios = true;
+                indices_no_escritos = true;
                 actualizarVistas();
                 listarDesdeInicio();
                 mostrarTexto("Introducir", "Registro guardado (offset " + offset + ").\n\n"
@@ -2350,7 +2390,7 @@ public class GUI extends javax.swing.JFrame {
             long t0 = System.nanoTime();
             Registro.eliminar(avail, campos, indices, k.getOffset());   // lee el registro para sacar sus llaves
             double ms = (System.nanoTime() - t0) / 1e6;
-            indicesSucios = true;
+            indices_no_escritos = true;
             actualizarVistas();
             listarDesdeInicio();
             mostrarTexto("Borrar", "Registro borrado. Su espacio pasó a la avail list.\n\n"
@@ -2427,7 +2467,7 @@ public class GUI extends javax.swing.JFrame {
                 ArrayList<Integer> sinIndice = Registro.buscarSecuencial(avail, campos, ci, valor, desde, hasta);
                 double msSin = (System.nanoTime() - t0) / 1e6;
 
-                resultadosBusqueda = conIndice;
+                resultados_busqueda = conIndice;
                 // con índice se lee solo lo encontrado; sin índice se leen todos los registros activos
                 texto = textoComparacion(conIndice, sinIndice, avail.getCantidadRegistros(), nodos, msCon, msSin);
             } else {
@@ -2435,14 +2475,14 @@ public class GUI extends javax.swing.JFrame {
                 ArrayList<Integer> sinIndice = Registro.buscarSecuencial(avail, campos, ci, valor, desde, hasta);
                 double ms = (System.nanoTime() - t0) / 1e6;
 
-                resultadosBusqueda = sinIndice;
+                resultados_busqueda = sinIndice;
                 texto = "Búsqueda secuencial: \"" + campo.getName() + "\" no tiene índice, así que no hay con qué comparar.\n\n"
                         + "Resultados: " + sinIndice.size() + "\n"
                         + "Registros leídos del disco: " + avail.getCantidadRegistros() + "\n"
                         + "Nodos del árbol visitados: 0\n"
                         + "Tiempo: " + Functions.tiempo(ms);
             }
-            iniciosPagina.clear();
+            offsets_pagina.clear();
             paginaActual = 0;
             proximoInicio = -1;
             mostrarPagina();
@@ -2517,7 +2557,7 @@ public class GUI extends javax.swing.JFrame {
         }
 
         campos.clear();
-        renombresPendientes.clear();
+        renombres_pendientes.clear();
 
         try {
             archivo_actual = Functions.isFileValid(file) ? file : null;
@@ -2544,7 +2584,7 @@ public class GUI extends javax.swing.JFrame {
 
         try {
             avail = new AvailList(archivo_actual);
-            estructuraSinGuardar = false;
+            est_campos_sin_guardar = false;
             prepararIndices();
         } catch (IOException | RuntimeException ex) {
             archivoInvalido("No se pudieron preparar los índices del archivo: " + ex.getMessage());
@@ -2688,8 +2728,8 @@ public class GUI extends javax.swing.JFrame {
         String[] opciones = {"No único", "Único"};
         int r = JOptionPane.showOptionDialog(this,
                 "¿Cómo es el índice de \"" + f.getName() + "\"?\n"
-                + "Único: no se pueden repetir valores (ej. Documento).\n"
-                + "No único: varios registros pueden tener el mismo valor (ej. EstadoReserva).",
+                + "Único: no se pueden repetir valores.\n"
+                + "No único: varios registros pueden tener el mismo valor.",
                 "Tipo de índice",
                 JOptionPane.DEFAULT_OPTION,
                 JOptionPane.QUESTION_MESSAGE,
@@ -2788,7 +2828,7 @@ public class GUI extends javax.swing.JFrame {
             return;
         }
         try {
-            if (estructuraSinGuardar) {
+            if (est_campos_sin_guardar) {
                 if (hayRegistros()) {
                     aviso("Este archivo ya tiene registros: cambiar su estructura requiere reescribirlo registro por registro (pendiente de implementar).");
                     return;
@@ -2806,15 +2846,15 @@ public class GUI extends javax.swing.JFrame {
                 }
                 // los .fk guardan nombres de campos: actualizar las llaves foráneas de este archivo
                 // y las de otros archivos que apuntan a su llave primaria
-                while (!renombresPendientes.isEmpty()) {
-                    String[] r = renombresPendientes.get(0);
+                while (!renombres_pendientes.isEmpty()) {
+                    String[] r = renombres_pendientes.get(0);
                     LlavesForaneas.renombrarCampo(archivo_actual, r[0], r[1]);
-                    renombresPendientes.remove(0);
+                    renombres_pendientes.remove(0);
                 }
                 // los árboles se borran y se vuelven a armar con la estructura nueva
                 // (también cubre el cambio de llave primaria y los índices que se agregaron o quitaron)
                 borrarArchivosDeArbol(archivo_actual.getParentFile(), archivo_actual.getName().replace(".dat", ""));
-                estructuraSinGuardar = false;
+                est_campos_sin_guardar = false;
                 prepararIndices();
                 actualizarVistas();
             }
@@ -2878,6 +2918,10 @@ public class GUI extends javax.swing.JFrame {
     }
 
     private void mostrarVistaArbol() {
+        if (archivo_actual == null) {
+            aviso("No hay un archivo abierto.");
+            return;
+        }
         if (ventanaArbol == null) {
             vistaArbol = new VistaArbol();
             ventanaArbol = new JDialog(this, "Árbol B", false);   // no modal: se ve mientras se insertan/borran registros
@@ -3039,7 +3083,7 @@ public class GUI extends javax.swing.JFrame {
             Registro.reconstruirIndices(avail, campos, indices);   // los árboles nuevos empiezan con las métricas en 0
             double msReconstruir = (System.nanoTime() - t0) / 1e6;
             int nodosReconstruir = nodosVisitados();
-            indicesSucios = true;
+            indices_no_escritos = true;
             guardarIndices();
             actualizarVistas();
 
@@ -3102,6 +3146,10 @@ public class GUI extends javax.swing.JFrame {
     }
 
     private void mostrarVistaAvail() {
+        if (archivo_actual == null) {
+            aviso("No hay un archivo abierto.");
+            return;
+        }
         if (ventanaAvail == null) {
             vistaAvail = new VistaAvail();
             ventanaAvail = new JDialog(this, "Avail list", false);   // no modal, igual que la del árbol
@@ -3120,6 +3168,10 @@ public class GUI extends javax.swing.JFrame {
     }
 
     private void mostrarVistaEspacio() {
+        if (archivo_actual == null) {
+            aviso("No hay un archivo abierto.");
+            return;
+        }
         if (ventanaEspacio == null) {
             vistaEspacio = new VistaEspacio();
             ventanaEspacio = new JDialog(this, "Información del archivo", false);   // no modal, igual que las otras vistas
