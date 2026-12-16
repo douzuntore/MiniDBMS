@@ -1,0 +1,14 @@
+DATOS GENERADOS (semilla 2026)
+  Aeropuertos.csv          50 registros
+  Vuelos.csv               1000 registros
+  Pasajeros.csv            5000 registros
+  Reservas.csv             100000 registros (19928 con EstadoReserva = Cancelada)
+  Reservas_nuevas.csv      19928 registros (ReservaID 100001 a 119928)
+  Reservas_invalidas.csv   9 filas que deben ser rechazadas
+
+VALORES PARA LAS DEMOSTRACIONES
+  Vuelo con más reservas:           VueloID = 472 (137 reservas)
+  Vuelos SIN reservas (se pueden borrar): VueloID 981 a 1000
+  Vuelo CON reservas (su borrado se rechaza): VueloID = 472
+  Rango de fechas de vuelos:        FechaSalida entre 01/03/2026 y 31/03/2026 (86 vuelos)
+  Borrado masivo:                   EstadoReserva = Cancelada (19928 registros)

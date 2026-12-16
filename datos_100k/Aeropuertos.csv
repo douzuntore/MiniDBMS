@@ -1,0 +1,51 @@
+AeropuertoID,Nombre,Ciudad,Pais,ZonaHoraria
+TGU,Aeropuerto Internacional Toncontín,Tegucigalpa,Honduras,America/Tegucigalpa
+SAP,Aeropuerto Internacional Ramón Villeda Morales,San Pedro Sula,Honduras,America/Tegucigalpa
+RTB,Aeropuerto Internacional Juan Manuel Gálvez,Roatán,Honduras,America/Tegucigalpa
+LCE,Aeropuerto Internacional Golosón,La Ceiba,Honduras,America/Tegucigalpa
+SAL,Aeropuerto Internacional de El Salvador,San Salvador,El Salvador,America/El_Salvador
+GUA,Aeropuerto Internacional La Aurora,Ciudad de Guatemala,Guatemala,America/Guatemala
+MGA,Aeropuerto Internacional Augusto C. Sandino,Managua,Nicaragua,America/Managua
+SJO,Aeropuerto Internacional Juan Santamaría,San José,Costa Rica,America/Costa_Rica
+LIR,Aeropuerto Internacional Daniel Oduber Quirós,Liberia,Costa Rica,America/Costa_Rica
+PTY,Aeropuerto Internacional de Tocumen,Ciudad de Panamá,Panamá,America/Panama
+BZE,Aeropuerto Internacional Philip S. W. Goldson,Ciudad de Belice,Belice,America/Belize
+MIA,Aeropuerto Internacional de Miami,Miami,Estados Unidos,America/New_York
+FLL,Aeropuerto Internacional de Fort Lauderdale,Fort Lauderdale,Estados Unidos,America/New_York
+IAH,Aeropuerto Intercontinental George Bush,Houston,Estados Unidos,America/Chicago
+ATL,Aeropuerto Internacional Hartsfield-Jackson,Atlanta,Estados Unidos,America/New_York
+JFK,Aeropuerto Internacional John F. Kennedy,Nueva York,Estados Unidos,America/New_York
+EWR,Aeropuerto Internacional Libertad de Newark,Newark,Estados Unidos,America/New_York
+LAX,Aeropuerto Internacional de Los Ángeles,Los Ángeles,Estados Unidos,America/Los_Angeles
+ORD,Aeropuerto Internacional O'Hare,Chicago,Estados Unidos,America/Chicago
+DFW,Aeropuerto Internacional de Dallas-Fort Worth,Dallas,Estados Unidos,America/Chicago
+YYZ,Aeropuerto Internacional Toronto Pearson,Toronto,Canadá,America/Toronto
+MEX,Aeropuerto Internacional Benito Juárez,Ciudad de México,México,America/Mexico_City
+CUN,Aeropuerto Internacional de Cancún,Cancún,México,America/Cancun
+HAV,Aeropuerto Internacional José Martí,La Habana,Cuba,America/Havana
+SDQ,Aeropuerto Internacional Las Américas,Santo Domingo,República Dominicana,America/Santo_Domingo
+PUJ,Aeropuerto Internacional de Punta Cana,Punta Cana,República Dominicana,America/Santo_Domingo
+SJU,Aeropuerto Internacional Luis Muñoz Marín,San Juan,Puerto Rico,America/Puerto_Rico
+KIN,Aeropuerto Internacional Norman Manley,Kingston,Jamaica,America/Jamaica
+MBJ,Aeropuerto Internacional Sangster,Montego Bay,Jamaica,America/Jamaica
+NAS,Aeropuerto Internacional Lynden Pindling,Nassau,Bahamas,America/Nassau
+BOG,Aeropuerto Internacional El Dorado,Bogotá,Colombia,America/Bogota
+MDE,Aeropuerto Internacional José María Córdova,Medellín,Colombia,America/Bogota
+CLO,Aeropuerto Internacional Alfonso Bonilla Aragón,Cali,Colombia,America/Bogota
+CCS,Aeropuerto Internacional Simón Bolívar,Caracas,Venezuela,America/Caracas
+UIO,Aeropuerto Internacional Mariscal Sucre,Quito,Ecuador,America/Guayaquil
+GYE,Aeropuerto Internacional José Joaquín de Olmedo,Guayaquil,Ecuador,America/Guayaquil
+LIM,Aeropuerto Internacional Jorge Chávez,Lima,Perú,America/Lima
+LPB,Aeropuerto Internacional El Alto,La Paz,Bolivia,America/La_Paz
+SCL,Aeropuerto Internacional Arturo Merino Benítez,Santiago,Chile,America/Santiago
+EZE,Aeropuerto Internacional Ministro Pistarini,Buenos Aires,Argentina,America/Argentina/Buenos_Aires
+ASU,Aeropuerto Internacional Silvio Pettirossi,Asunción,Paraguay,America/Asuncion
+GRU,Aeropuerto Internacional de Guarulhos,São Paulo,Brasil,America/Sao_Paulo
+MAD,Aeropuerto Adolfo Suárez Madrid-Barajas,Madrid,España,Europe/Madrid
+BCN,Aeropuerto Josep Tarradellas Barcelona-El Prat,Barcelona,España,Europe/Madrid
+CDG,Aeropuerto de París-Charles de Gaulle,París,Francia,Europe/Paris
+AMS,Aeropuerto de Ámsterdam-Schiphol,Ámsterdam,Países Bajos,Europe/Amsterdam
+LHR,Aeropuerto de Londres-Heathrow,Londres,Reino Unido,Europe/London
+FRA,Aeropuerto de Fráncfort del Meno,Fráncfort,Alemania,Europe/Berlin
+MXP,Aeropuerto de Milán-Malpensa,Milán,Italia,Europe/Rome
+LIS,Aeropuerto de Lisboa Humberto Delgado,Lisboa,Portugal,Europe/Lisbon

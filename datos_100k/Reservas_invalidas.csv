@@ -1,0 +1,10 @@
+ReservaID,PasajeroID,VueloID,Asiento,Clase,EstadoReserva,FechaReserva,Precio,Observaciones
+1000001,1,6000,1A,Económica,Confirmada,01/02/2026,150.00,VueloID que no existe
+1000002,10000,1,1A,Económica,Confirmada,01/02/2026,150.00,PasajeroID que no existe
+1,1,1,1A,Económica,Confirmada,01/02/2026,150.00,ReservaID repetido (ya existe la 1)
+1000003,1,1,12ABC,Económica,Confirmada,01/02/2026,150.00,Asiento con más de 4 bytes
+1000004,1,1,1A,Económica,Confirmada,31/02/2026,150.00,Fecha que no existe
+1000005,1,1,1A,Económica,Confirmada,01/02/2026,ciento cincuenta,Precio que no es número
+1000006,uno,1,1A,Económica,Confirmada,01/02/2026,150.00,PasajeroID que no es entero
+1000007,1,1,1A,Económica,Confirmada,01/02/2026,150.00,Texto demasiado largo. Texto demasiado largo. Texto demasiado largo. Texto demasiado largo. Texto demasiado largo. Texto demasiado largo. Texto demasiado largo. Texto demasiado largo. Texto demasiado largo. Texto demasiado largo. Texto demasiado largo. Texto demasiado largo. Texto demasiado largo. Texto demasiado largo. 
+,1,1,1A,Económica,Confirmada,01/02/2026,150.00,Llave primaria vacía
